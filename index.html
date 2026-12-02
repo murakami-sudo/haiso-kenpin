@@ -324,7 +324,7 @@ async function api(fn, ...args) {
   let r;
   // 応答が無いまま待ち続けないよう、一定時間で打ち切る（取込は件数が多いので長め）
   const ctl = window.AbortController ? new AbortController() : null;
-  const tm = setTimeout(() => ctl && ctl.abort(), fn === 'importData' ? 120000 : 25000);
+  const tm = setTimeout(() => ctl && ctl.abort(), (fn === 'importData' || fn === 'geocodePending') ? 120000 : 25000);
   try {
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn, args }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
     r = await res.json();
