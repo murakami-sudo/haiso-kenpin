@@ -229,7 +229,7 @@
     <div id="t-imp" class="tab">
       <div class="box">
         <b>配送データの取込</b>
-        <div class="muted" style="margin:4px 0 10px">「ルート配送シングル○○納品.xls」を選択してください（複数可・xlsx/csvも可）。同じ納品日を取り込み直すと、読取済みの進捗は引き継がれます。</div>
+        <div class="muted" style="margin:4px 0 10px">「確定個数」の入った「ルート便○月○日納品.xlsx」を選択してください（複数可・xls/csvも可）。同じ納品日を取り込み直すと、読取済みの進捗は引き継がれます。</div>
         <label class="drop" id="i-drop">
           <b>ここにファイルをドラッグ＆ドロップ</b>
           またはクリックしてファイルを選択
@@ -280,7 +280,7 @@
         <input type="number" id="c-gap" step="0.5" min="0">
         <label class="f">配送データの保持日数（0 = 削除しない）</label>
         <input type="number" id="c-ret" min="0">
-        <label class="f">位置の判定距離（m）：店舗からこれ以上離れてスキャンしたら「場所注意」（0 = 判定しない）</label>
+        <label class="f">位置の判定距離（m）：店舗からこれ以上離れていたらスキャンを数えない（0 = 判定しない）</label>
         <input type="number" id="c-geo" min="0" step="50">
         <button class="btn full" id="c-save" style="margin-top:12px">保存</button>
       </div>
@@ -581,7 +581,7 @@ $('#h-hide').onclick = () => { S.hideDone = !S.hideDone; LS.set('hideDone', S.hi
 /* ======================= 店舗（検品） ======================= */
 const curRow = () => S.cur && S.rows.find(r => r.bin === S.cur.bin && r.cd === S.cur.cd);
 function openStore(bin, cd) {
-  S.cur = { bin, cd };
+  S.cur = { bin, cd, t: Date.now() };
   getDetector().catch(() => {});
   show('store');
   banner('idle', '読取待ち', '店舗ラベルのバーコードにカメラをかざしてください');
@@ -607,6 +607,17 @@ function startGeo() {
     renderGeo();
   }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
 }
+/** 止めたときに、古い位置のまま判定し続けないよう現在地を取り直す */
+function refreshGeo() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() };
+    S.geoErr = ''; renderGeo();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+}
+/** 店舗を開いた直後で現在地がまだ取れていない（最大10秒だけ待つ） */
+const geoWaiting = row => geoOn() && row.lat != null && row.lng != null && !!navigator.geolocation &&
+  !curPos() && !S.geoErr && Date.now() - S.cur.t < 10000;
 function stopGeo() {
   if (geoWatch != null) { navigator.geolocation.clearWatch(geoWatch); geoWatch = null; }
 }
@@ -622,7 +633,9 @@ function judgeLoc(row) {
   if (row.lat == null || row.lng == null) return { label: '店舗位置なし' };
   const p = curPos(); if (!p) return { label: '位置不明' };
   const d = distM(row.lat, row.lng, p.lat, p.lng);
-  return { dist: d, label: d - Math.min(p.acc || 0, 300) > Number(S.settings.geoDist) ? '場所注意' : 'OK' };
+  const limit = Number(S.settings.geoDist);
+  // block = 誤差をすべて差し引いても離れている（確実に離れている）ときだけ止める
+  return { dist: d, label: d - Math.min(p.acc || 0, 300) > limit ? '場所注意' : 'OK', block: d - (p.acc || 0) > limit };
 }
 const fmtDist = d => d < 1000 ? `${d}m` : `${(d / 1000).toFixed(1)}km`;
 function renderGeo() {
@@ -656,6 +669,11 @@ function banner(type, t, s) {
 function onScan(raw) {
   const row = curRow(); if (!row || !raw) return;
   const c = cands(raw);
+  if (c.includes(row.cd) && row.done < row.need && geoWaiting(row)) {
+    if (!$('#s-banner').textContent.startsWith('現在地を確認中')) banner('idle', '現在地を確認中', 'バーコードをそのまま映してお待ちください');
+    last = { text: '', seen: 0 }; // 位置が取れたら、映したままで読み取れるようにする
+    return;
+  }
   const p = curPos();
   const item = { scanId: uid(), date: S.date, bin: row.bin, targetCd: row.cd, raw: String(raw), inc: false,
     lat: p ? p.lat : null, lng: p ? p.lng : null, acc: p ? Math.round(p.acc) : null };
@@ -664,12 +682,19 @@ function onScan(raw) {
   if (c.includes(row.cd)) {
     if (row.done >= row.need) {
       banner('warn', '読取済み', `この店舗は ${row.need} 口すべて読取済みです`); sound('warn');
+    } else if (loc.block) {
+      // 店舗から離れている → 数えない（記録だけ送る。古いサーバーは数えてしまうので送らない）
+      item.blocked = true;
+      banner('ng', '場所が違います', `店舗から約${fmtDist(loc.dist)}離れているため数えていません。店舗の近くで、バーコードを一度外してから読み直してください`);
+      sound('ng'); refreshGeo();
+      if (!S.settings.geoBlock) return;
+      row.locWarn = (row.locWarn || 0) + 1;
     } else {
       row.done++; item.inc = true; fixState(row);
       if (row.state === '完了') { banner('done', '完了', `${row.done} / ${row.need} 口　すべて揃いました`); sound('done'); }
       else { banner('ok', '一致', `${row.done} / ${row.need} 口　残り ${row.need - row.done} 口`); sound('ok'); }
     }
-    if (locMsg) {
+    if (locMsg && !item.blocked) {
       // バーコードは一致・場所が離れている → 数えた上で警告
       const w = document.createElement('div'); w.className = 'locw'; w.textContent = locMsg; $('#s-banner').appendChild(w);
       setTimeout(() => sound('warn'), 400);
@@ -912,7 +937,7 @@ $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
 /* ---- 取込 ---- */
 const HMAP = {
   '納品日': '納品日', '納品曜日': '納品曜日', 'GAS仕分': 'GAS仕分', '便名': '便名', '午前午後': '午前午後', '順序': '順序',
-  '口数': '口数', '出荷予定数計': '出荷予定数計', '緩衝材': '緩衝材', '得意先CD': '得意先CD', '得意先コード': '得意先CD',
+  '口数': '口数', '確定個数': '確定個数', '出荷予定数計': '出荷予定数計', '緩衝材': '緩衝材', '得意先CD': '得意先CD', '得意先コード': '得意先CD',
   '得意先名': '得意先名', '配送先郵便番号': '郵便番号', '郵便番号': '郵便番号', '配送先住所': '住所', '住所': '住所',
   'TEL': 'TEL', '電話番号': 'TEL',
 };
@@ -947,6 +972,8 @@ async function parseFile(file) {
     map.forEach((k, j) => { if (k) { o[k] = String(aoa[i][j] == null ? '' : aoa[i][j]).trim(); if (o[k]) any = true; } });
     if (!any || !o['便名'] || !o['得意先CD']) continue;
     o['納品日'] = normDate(o['納品日']);
+    if (o['確定個数']) o['口数'] = o['確定個数']; // 「確定個数」の列があるファイルはそちらを優先
+    delete o['確定個数'];
     rows.push(o);
   }
   return rows;
@@ -968,8 +995,9 @@ async function handleFiles(fileList) {
       const dates = [...new Set(rows.map(r => r['納品日']))].sort();
       const bins = new Set(rows.map(r => r['便名']));
       const pk = rows.reduce((a, r) => a + (parseInt(r['口数'], 10) > 0 ? parseInt(r['口数'], 10) : 1), 0);
+      const blank = rows.filter(r => !(parseInt(r['口数'], 10) > 0)).length;
       parsed.push({ name: f.name, rows });
-      html.push(`<div>📄 <b>${esc(f.name)}</b><br><span class="muted">納品日 ${dates.map(fmtDate).join(', ')}／${rows.length} 店舗・${bins.size} コース・${pk} 口</span></div>`);
+      html.push(`<div>📄 <b>${esc(f.name)}</b><br><span class="muted">納品日 ${dates.map(fmtDate).join(', ')}／${rows.length} 店舗・${bins.size} コース・${pk} 口</span>${blank ? `<div class="err">⚠ 数量（確定個数・口数）が空の店舗が ${blank} 件あります。取り込むと 1 口として扱います。数量の入ったファイルか確認してください</div>` : ''}</div>`);
     } catch (err) { html.push(`<div class="err">${esc(errMsg(err))}</div>`); }
   }
   $('#i-preview').innerHTML = html.join('<hr style="border:0;border-top:1px solid var(--line)">');
