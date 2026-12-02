@@ -320,26 +320,53 @@ const LS = {
 };
 const errMsg = e => String((e && e.message) || e || '').replace(/^Error:\s*/, '');
 
+/* GAS は時々返事をしないことがあるため、gap ミリ秒待っても返事が無ければ同じ内容を送り直し、最初に届いた返事を使う。
+   max = 送る回数の上限、limit = あきらめるまでの時間。
+   二重に実行されると困る処理（社員の保存・取込など）は送り直さない。 */
+const RETRY = {
+  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 },
+  getSettingsAdmin: { gap: 5000, max: 4 }, getStoreStatus: { gap: 5000, max: 4 }, saveSettings: { gap: 8000, max: 3 },
+  login: { gap: 8000, max: 3 },
+  scan: { gap: 8000, max: 3 }, // scanId で二重計上を防いでいる
+  geocodePending: { gap: 50000, max: 3, limit: 150000 },
+  importData: { max: 1, limit: 120000 },
+};
 async function api(fn, ...args) {
-  let r;
-  // 応答が無いまま待ち続けないよう、一定時間で打ち切る（取込は件数が多いので長め）
-  const ctl = window.AbortController ? new AbortController() : null;
-  const tm = setTimeout(() => ctl && ctl.abort(), (fn === 'importData' || fn === 'geocodePending') ? 120000 : 25000);
-  try {
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn, args }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
-    r = await res.json();
-  } catch (e) {
-    throw new Error(e && e.name === 'AbortError' ? '応答がありません（電波を確認して、もう一度お試しください）' : '通信できません（電波を確認してください）');
-  } finally {
-    clearTimeout(tm);
-  }
+  const o = Object.assign({ gap: 0, max: 1, limit: 30000 }, RETRY[fn]);
+  const body = JSON.stringify({ fn, args });
+  const r = await new Promise((resolve, reject) => {
+    const ctls = []; let sent = 0, failed = 0, over = false, next = null;
+    const finish = (cb, v) => {
+      if (over) return; over = true;
+      clearTimeout(next); clearTimeout(all);
+      ctls.forEach(c => { try { c.abort(); } catch (e) {} });
+      cb(v);
+    };
+    const all = setTimeout(() => finish(reject, new Error('応答がありません（電波を確認して、もう一度お試しください）')), o.limit);
+    const send = () => {
+      if (over || sent >= o.max) return;
+      sent++;
+      clearTimeout(next);
+      if (sent < o.max) next = setTimeout(send, o.gap);
+      const ctl = window.AbortController ? new AbortController() : null;
+      if (ctl) ctls.push(ctl);
+      fetch(API_URL, { method: 'POST', body, redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+        .then(res => res.json())
+        .then(v => finish(resolve, v), () => {
+          if (over) return;
+          failed++;
+          if (failed >= o.max) finish(reject, new Error('通信できません（電波を確認してください）'));
+          else if (failed === sent) { clearTimeout(next); next = setTimeout(send, 1000); } // 送信中のものが無ければ早めに送り直す
+        });
+    };
+    send();
+  });
   if (!r.ok) {
     if (r.error === 'AUTH') forceLogout();
     throw new Error(r.error);
   }
   return r.data;
 }
-
 let toastTimer = null;
 function toast(m, ms) {
   const t = $('#toast'); t.textContent = m; t.style.display = 'block';
