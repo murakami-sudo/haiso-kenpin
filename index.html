@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="配送検品">
@@ -57,10 +57,6 @@
   .tag.warn { background: var(--partbg); color: var(--part); }
   .muted { color: var(--sub); font-size: 13px; }
   .center { text-align: center; }
-  .shead .nm { font-size: 20px; font-weight: 800; }
-  .shead a { color: var(--pri); }
-  .big { font-size: 44px; font-weight: 900; text-align: center; line-height: 1.1; }
-  .big small { font-size: 18px; font-weight: 700; color: var(--sub); }
   .banner { border-radius: 12px; padding: 16px; text-align: center; margin: 10px 0; background: #eef2f7; }
   .banner .t { font-size: 28px; font-weight: 900; } .banner .s { margin-top: 4px; font-size: 15px; }
   .banner.ok { background: var(--partbg); color: var(--part); }
@@ -89,6 +85,64 @@
   .link { color: var(--pri); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   .ck { display: flex; align-items: center; gap: 8px; margin-top: 10px; } .ck input { width: 22px; height: 22px; }
   .err { color: var(--ng); font-size: 14px; margin-top: 8px; min-height: 1em; }
+  /* ---------- スマホ（現場）向けレイアウト ---------- */
+  header { padding-top: calc(10px + env(safe-area-inset-top)); }
+  #h-back { font-weight: 700; }
+  .hbar { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 5; background: var(--bg);
+    margin: -12px -12px 10px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
+  .hbar select { padding: 10px; font-weight: 700; }
+  .hbar .chips { margin-top: 8px; }
+  #h-ampm { display: contents; }
+  .card { padding: 14px 12px; min-height: 72px; }
+  .card .nm { font-size: 17px; line-height: 1.3; }
+  .card .ad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .tg { margin-top: 4px; }
+  .card .cnt { min-width: 72px; padding: 6px 8px; border-radius: 10px; background: #eef2f7; text-align: center; font-size: 22px; }
+  .card .cnt small { font-size: 14px; color: var(--sub); font-weight: 700; }
+  .card.st-途中 .cnt { background: var(--partbg); }
+  .card.st-完了 { opacity: .6; } .card.st-完了 .cnt { background: var(--okbg); }
+  .card:active { transform: scale(.98); }
+  #v-store { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .sinfo { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .sinfo .nm { font-size: 20px; font-weight: 800; line-height: 1.3; }
+  .sinfo .tg { margin-top: 6px; }
+  .sinfo .tag { font-size: 12px; padding: 2px 8px; }
+  .slinks { display: flex; gap: 8px; margin-top: 10px; }
+  .slinks a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 9px 6px; border-radius: 10px;
+    background: #eef2f7; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; }
+  .scount { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 10px 0 2px; }
+  .scount #s-done { font-size: 56px; font-weight: 900; line-height: 1; }
+  .scount .of { font-size: 22px; font-weight: 800; color: var(--sub); }
+  .banner { margin: 8px 0; padding: 12px; }
+  #reader { height: 42vh; min-height: 220px; max-height: 420px; }
+  details.more { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; }
+  details.more summary { padding: 10px 0; color: var(--sub); font-size: 14px; cursor: pointer; }
+  details.more[open] { padding-bottom: 12px; }
+  .sbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 10px; background: #fff;
+    border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .sbar .btn { flex: 1; padding: 16px 10px; font-size: 17px; }
+  .sbar #s-back { flex: 0 0 40%; }
+  #doneov { position: fixed; inset: 0; z-index: 50; background: var(--ok); color: #fff; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px; animation: pop .25s ease-out; }
+  #doneov .ic { font-size: 96px; line-height: 1; font-weight: 900; }
+  #doneov .t { font-size: 40px; font-weight: 900; margin-top: 8px; }
+  #doneov .s { font-size: 18px; margin-top: 10px; font-weight: 700; }
+  #doneov .h { font-size: 14px; margin-top: 28px; opacity: .85; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+  .geo { margin-top: 10px; font-size: 13px; color: var(--sub); min-height: 1em; }
+  .geo.ok { color: var(--ok); } .geo.bad { color: var(--part); font-weight: 700; }
+  .banner .locw { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--warnbg); color: var(--warn); font-weight: 700; font-size: 14px; }
+  #doneov .w { margin-top: 16px; padding: 8px 14px; border-radius: 10px; background: #fff3c4; color: #6b5d00; font-weight: 700; font-size: 16px; }
+  /* ---------- PC（取込・管理）向け ---------- */
+  body[data-view="admin"] main { max-width: 1100px; }
+  .drop { display: block; border: 2px dashed #b9c1cf; border-radius: 12px; padding: 28px 16px; text-align: center;
+    color: var(--sub); background: #fafbfd; cursor: pointer; }
+  .drop.over { border-color: var(--pri); background: #eef4ff; color: var(--pri); }
+  .drop b { display: block; font-size: 17px; color: var(--ink); margin-bottom: 4px; }
+  @media (min-width: 900px) {
+    #t-emp { display: grid; grid-template-columns: 360px 1fr; gap: 12px; align-items: start; }
+    #t-emp.hidden { display: none; }
+  }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -118,14 +172,12 @@
 
   <!-- コース・店舗一覧 -->
   <section id="v-home" class="view">
-    <div class="box">
+    <div class="hbar">
       <div class="row">
-        <div><label class="f" style="margin-top:0">納品日</label><select id="h-date"></select></div>
+        <select id="h-date" style="flex:0 0 44%"></select>
+        <select id="h-course"></select>
       </div>
-      <label class="f">コース（便名）</label>
-      <select id="h-course"></select>
-      <div class="chips" id="h-ampm"></div>
-      <div class="chips"><button class="chip" id="h-hide">完了を隠す</button></div>
+      <div class="chips"><span id="h-ampm"></span><button class="chip" id="h-hide">完了を隠す</button></div>
       <div class="prog"><div id="h-bar"></div></div>
       <div class="sum"><span id="h-sum1"></span><span id="h-sum2"></span></div>
     </div>
@@ -138,31 +190,31 @@
 
   <!-- 店舗（検品） -->
   <section id="v-store" class="view">
-    <div class="box shead">
+    <div class="sinfo">
       <div class="nm" id="s-name"></div>
-      <div class="muted" id="s-meta"></div>
-      <div style="margin-top:6px;font-size:14px" id="s-addr"></div>
+      <div class="tg" id="s-tags"></div>
+      <div class="slinks" id="s-links"></div>
+      <div class="geo" id="s-geo"></div>
     </div>
-    <div class="big"><span id="s-done">0</span><small> / <span id="s-need">1</span> 口</small></div>
+    <div class="scount"><span id="s-done">0</span><span class="of">/ <span id="s-need">1</span> 口</span></div>
     <div class="banner" id="s-banner"><div class="t">読取待ち</div><div class="s">店舗ラベルのバーコードにカメラをかざしてください</div></div>
     <div id="reader" class="off">
       <video id="video" playsinline muted autoplay></video>
       <div class="guide"></div>
       <button class="torch hidden" id="s-torch">💡 ライト</button>
     </div>
-    <div class="row" style="margin-top:10px">
+    <details class="more">
+      <summary>店舗の住所・設定</summary>
+      <div class="muted" id="s-addrfull"></div>
+      <label class="ck muted"><input type="checkbox" id="s-autocam"> 店舗を開いたら自動でカメラを起動</label>
+      <div style="margin-top:12px;font-size:13px">
+        <label class="link" style="color:var(--sub)">カメラが起動しないとき：写真で読取<input type="file" id="s-photo" accept="image/*" capture="environment" hidden></label>
+      </div>
+    </details>
+    <div class="sbar">
+      <button class="btn sub" id="s-back">◀ 一覧に戻る</button>
       <button class="btn" id="s-cam">カメラ開始</button>
-      <label class="btn sub">写真で読取<input type="file" id="s-photo" accept="image/*" capture="environment" hidden></label>
     </div>
-    <div class="row" style="margin-top:8px">
-      <input type="text" id="s-manual" inputmode="numeric" placeholder="手入力 / 外付けスキャナ">
-      <button class="btn sub" id="s-manual-go" style="flex:0 0 auto">確認</button>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn sub" id="s-undo">取消（−1）</button>
-      <button class="btn" id="s-next">次の店舗 ▶</button>
-    </div>
-    <label class="ck muted"><input type="checkbox" id="s-autocam"> 店舗を開いたら自動でカメラを起動</label>
   </section>
 
   <!-- 管理 -->
@@ -178,7 +230,11 @@
       <div class="box">
         <b>配送データの取込</b>
         <div class="muted" style="margin:4px 0 10px">「ルート配送シングル○○納品.xls」を選択してください（複数可・xlsx/csvも可）。同じ納品日を取り込み直すと、読取済みの進捗は引き継がれます。</div>
-        <input type="file" id="i-file" multiple accept=".xls,.xlsx,.csv">
+        <label class="drop" id="i-drop">
+          <b>ここにファイルをドラッグ＆ドロップ</b>
+          またはクリックしてファイルを選択
+          <input type="file" id="i-file" multiple accept=".xls,.xlsx,.csv" hidden>
+        </label>
         <div id="i-preview" style="margin-top:10px"></div>
         <button class="btn full" id="i-run" disabled style="margin-top:10px">取込実行</button>
         <div id="i-result" style="margin-top:10px"></div>
@@ -224,7 +280,15 @@
         <input type="number" id="c-gap" step="0.5" min="0">
         <label class="f">配送データの保持日数（0 = 削除しない）</label>
         <input type="number" id="c-ret" min="0">
+        <label class="f">位置の判定距離（m）：店舗からこれ以上離れてスキャンしたら「場所注意」（0 = 判定しない）</label>
+        <input type="number" id="c-geo" min="0" step="50">
         <button class="btn full" id="c-save" style="margin-top:12px">保存</button>
+      </div>
+      <div class="box">
+        <b>店舗の位置（緯度・経度）</b>
+        <div class="muted" style="margin:4px 0 8px">住所から店舗の位置を自動で調べます。取込のあとに自動で実行されます。位置がずれている店舗は、スプレッドシートの「店舗マスタ」で緯度・経度を直し「手動修正」にチェックを入れてください。</div>
+        <div id="g-status" class="muted">-</div>
+        <button class="btn sub full" id="g-run" style="margin-top:8px">位置が未取得の店舗を調べる</button>
       </div>
       <div class="box">
         <b>バーコード判定テスト</b>
@@ -235,6 +299,13 @@
     </div>
   </section>
 </main>
+<div id="doneov" class="hidden">
+  <div class="ic">✓</div>
+  <div class="t">完了</div>
+  <div class="s" id="doneov-s"></div>
+  <div class="w hidden" id="doneov-w"></div>
+  <div class="h">タップで一覧へ戻る</div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -311,17 +382,27 @@ function findOwner(c, bin) {
 }
 
 /* ======================= 画面切替 ======================= */
+let homeScroll = 0;
 function show(v) {
+  if (S.view === 'home' && v !== 'home') homeScroll = window.scrollY;
   S.view = v;
+  document.body.dataset.view = v;
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $('#h-back').classList.toggle('hidden', v === 'home' || v === 'login');
+  $('#h-back').textContent = v === 'store' ? '◀ 一覧' : '◀ 戻る';
   $('#h-reload').classList.toggle('hidden', v !== 'home');
   $('#h-admin').classList.toggle('hidden', !(S.user && S.user.admin) || v !== 'home');
   $('#h-title').textContent = v === 'admin' ? '管理' : v === 'store' ? (S.cur ? S.cur.bin : '') : 'ルート配送 検品';
   if (v !== 'store') stopCam();
+  if (v === 'login' || v === 'admin') stopGeo();
   window.scrollTo(0, 0);
 }
-$('#h-back').onclick = () => { show('home'); renderHome(); };
+/** 店舗一覧へ戻る（スクロール位置も元に戻す） */
+function backHome() {
+  show('home'); renderHome();
+  window.scrollTo(0, homeScroll);
+}
+$('#h-back').onclick = backHome;
 $('#h-reload').onclick = () => { flush(); loadDay(); };
 $('#h-admin').onclick = () => openAdmin();
 
@@ -363,6 +444,7 @@ const localToday = () => { const t = new Date(); return `${t.getFullYear()}${Str
 function applyBoot(b) {
   S.user = b.user; S.dates = b.dates; S.settings = b.settings;
   $('#h-user').textContent = `${S.user.company}　${S.user.name}（${S.user.id}）`;
+  $('#h-admin').classList.toggle('hidden', !(S.user.admin && S.view === 'home'));
 }
 function applyDay(date, rows) {
   S.date = date;
@@ -405,8 +487,8 @@ function pickDate(today) {
 }
 function renderDates() {
   $('#h-date').innerHTML = S.dates.length
-    ? S.dates.slice().reverse().map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('')
-    : '<option value="">データがありません</option>';
+    ? S.dates.slice().reverse().map(d => `<option value="${d}">${fmtDate(d).slice(5)}</option>`).join('')
+    : '<option value="">データなし</option>';
   $('#h-date').value = S.date;
 }
 $('#h-date').onchange = () => { S.date = $('#h-date').value; S.rows = []; loadDay(); };
@@ -452,14 +534,16 @@ function renderHome() {
 
   if (!S.date) { $('#h-list').innerHTML = '<div class="box center muted">配送データがまだ取り込まれていません</div>'; return; }
   if (!S.course || !bins.includes(S.course)) { $('#h-list').innerHTML = '<div class="box center muted">コースを選択してください</div>'; return; }
-  const shown = list.filter(r => !(S.hideDone && r.state === '完了'));
+  // 未完了の店舗を上に（元の順番は保ったまま）、完了は下へ
+  const shown = list.filter(r => r.state !== '完了').concat(S.hideDone ? [] : list.filter(r => r.state === '完了'));
   $('#h-list').innerHTML = shown.length ? shown.map(r => `
     <div class="card st-${r.state}" data-cd="${esc(r.cd)}">
       <div style="flex:1;min-width:0">
         <div class="nm">${esc(r.name)}</div>
-        <div class="ad">${r.ampm ? `<span class="tag">${esc(r.ampm)}</span>` : ''}<span class="tag">${esc(r.cd)}</span>${r.need > 1 ? `<span class="tag warn">${r.need}口</span>` : ''}${r.kan && r.kan !== '通常梱包' ? `<span class="tag warn">${esc(r.kan)}</span>` : ''}${esc(r.addr)}</div>
+        <div class="ad">${esc(r.addr)}</div>
+        <div class="tg">${r.ampm ? `<span class="tag">${esc(r.ampm)}</span>` : ''}<span class="tag">${esc(r.cd)}</span>${r.need > 1 ? `<span class="tag warn">${r.need}口</span>` : ''}${r.kan && r.kan !== '通常梱包' ? `<span class="tag warn">${esc(r.kan)}</span>` : ''}</div>
       </div>
-      <div class="cnt">${r.state === '完了' ? '✓ ' : ''}${r.done}/${r.need}</div>
+      <div class="cnt">${r.state === '完了' ? '✓' : `${r.done}<small>/${r.need}</small>`}</div>
     </div>`).join('') : '<div class="box center muted">すべて完了しました 🎉</div>';
   $$('#h-list .card').forEach(c => c.onclick = () => openStore(S.course, c.dataset.cd));
 }
@@ -475,16 +559,64 @@ function openStore(bin, cd) {
   show('store');
   banner('idle', '読取待ち', '店舗ラベルのバーコードにカメラをかざしてください');
   renderStore();
+  startGeo();
   $('#s-autocam').checked = LS.get('autocam', '1') === '1';
   if ($('#s-autocam').checked) startCam();
+}
+
+/* ======================= 位置情報（GPS） ======================= */
+// 店舗画面を開いた時点から位置を取り続け、スキャンした瞬間は待たずに判定する
+let geoWatch = null;
+S.pos = null; S.geoErr = '';
+const geoOn = () => Number(S.settings.geoDist) > 0;
+function startGeo() {
+  renderGeo();
+  if (!geoOn() || geoWatch != null || !navigator.geolocation) return;
+  geoWatch = navigator.geolocation.watchPosition(p => {
+    S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() };
+    S.geoErr = ''; renderGeo();
+  }, e => {
+    S.geoErr = e.code === 1 ? '位置情報の利用が許可されていません（ブラウザの設定で許可してください）' : '位置を取得できません';
+    renderGeo();
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+function stopGeo() {
+  if (geoWatch != null) { navigator.geolocation.clearWatch(geoWatch); geoWatch = null; }
+}
+const curPos = () => (S.pos && Date.now() - S.pos.t < 120000 ? S.pos : null);
+function distM(lat1, lng1, lat2, lng2) {
+  const t = Math.PI / 180;
+  const x = Math.sin((lat2 - lat1) * t / 2) ** 2 + Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.sin((lng2 - lng1) * t / 2) ** 2;
+  return Math.round(2 * 6371000 * Math.asin(Math.sqrt(x)));
+}
+/** サーバーと同じ判定：GPSの誤差（最大300m）を差し引いても指定距離より離れていれば「場所注意」 */
+function judgeLoc(row) {
+  if (!geoOn()) return { label: '判定なし' };
+  if (row.lat == null || row.lng == null) return { label: '店舗位置なし' };
+  const p = curPos(); if (!p) return { label: '位置不明' };
+  const d = distM(row.lat, row.lng, p.lat, p.lng);
+  return { dist: d, label: d - Math.min(p.acc || 0, 300) > Number(S.settings.geoDist) ? '場所注意' : 'OK' };
+}
+const fmtDist = d => d < 1000 ? `${d}m` : `${(d / 1000).toFixed(1)}km`;
+function renderGeo() {
+  const el = $('#s-geo'), r = curRow();
+  if (!el || !r || !geoOn()) { if (el) el.textContent = ''; return; }
+  const j = judgeLoc(r);
+  el.className = 'geo ' + (j.label === 'OK' ? 'ok' : j.label === '場所注意' ? 'bad' : '');
+  el.textContent = j.label === 'OK' ? `📍 店舗まで 約${fmtDist(j.dist)}`
+    : j.label === '場所注意' ? `⚠ 店舗から約${fmtDist(j.dist)}離れています`
+    : j.label === '店舗位置なし' ? '📍 この店舗の位置は未登録です'
+    : '📍 ' + (S.geoErr || '現在地を取得中…');
 }
 function renderStore() {
   const r = curRow(); if (!r) return;
   $('#s-name').textContent = r.name;
-  $('#s-meta').textContent = [r.cd, r.ampm, r.kan, r.qty ? `出荷 ${r.qty}` : ''].filter(Boolean).join('　');
+  $('#s-tags').innerHTML = [r.cd, r.ampm, r.kan, r.qty ? `出荷 ${r.qty}` : '']
+    .filter(Boolean).map(t => `<span class="tag ${t === r.kan && t !== '通常梱包' ? 'warn' : ''}">${esc(t)}</span>`).join('');
   const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.addr);
-  $('#s-addr').innerHTML = `〒${esc(r.zip)} <a href="${map}" target="_blank">${esc(r.addr)}</a>` +
-    (r.tel ? `<br>☎ <a href="tel:${esc(r.tel.replace(/[^\d+]/g, ''))}" target="_blank">${esc(r.tel)}</a>` : '');
+  $('#s-links').innerHTML = `<a href="${map}" target="_blank">📍 地図</a>` +
+    (r.tel ? `<a href="tel:${esc(r.tel.replace(/[^\d+]/g, ''))}" target="_blank">📞 電話</a>` : '');
+  $('#s-addrfull').textContent = `〒${r.zip} ${r.addr}${r.tel ? '　TEL ' + r.tel : ''}`;
   $('#s-done').textContent = r.done; $('#s-need').textContent = r.need;
   $('#s-done').style.color = r.state === '完了' ? 'var(--ok)' : r.state === '途中' ? 'var(--part)' : '';
 }
@@ -497,7 +629,11 @@ function banner(type, t, s) {
 function onScan(raw) {
   const row = curRow(); if (!row || !raw) return;
   const c = cands(raw);
-  const item = { scanId: uid(), date: S.date, bin: row.bin, targetCd: row.cd, raw: String(raw), inc: false };
+  const p = curPos();
+  const item = { scanId: uid(), date: S.date, bin: row.bin, targetCd: row.cd, raw: String(raw), inc: false,
+    lat: p ? p.lat : null, lng: p ? p.lng : null, acc: p ? Math.round(p.acc) : null };
+  const loc = judgeLoc(row);
+  const locMsg = loc.label === '場所注意' ? `⚠ 場所注意：店舗から約${fmtDist(loc.dist)}離れています` : '';
   if (c.includes(row.cd)) {
     if (row.done >= row.need) {
       banner('warn', '読取済み', `この店舗は ${row.need} 口すべて読取済みです`); sound('warn');
@@ -505,6 +641,12 @@ function onScan(raw) {
       row.done++; item.inc = true; fixState(row);
       if (row.state === '完了') { banner('done', '完了', `${row.done} / ${row.need} 口　すべて揃いました`); sound('done'); }
       else { banner('ok', '一致', `${row.done} / ${row.need} 口　残り ${row.need - row.done} 口`); sound('ok'); }
+    }
+    if (locMsg) {
+      // バーコードは一致・場所が離れている → 数えた上で警告
+      const w = document.createElement('div'); w.className = 'locw'; w.textContent = locMsg; $('#s-banner').appendChild(w);
+      setTimeout(() => sound('warn'), 400);
+      row.locWarn = (row.locWarn || 0) + 1;
     }
   } else {
     const o = findOwner(c, row.bin);
@@ -514,28 +656,31 @@ function onScan(raw) {
   S.pending.push(item); savePending();
   renderStore();
   flush();
+  if (item.inc && row.state === '完了') finishStore(row, locMsg);
 }
-$('#s-manual-go').onclick = () => { const v = $('#s-manual').value.trim(); if (v) { onScan(v); $('#s-manual').value = ''; } };
-$('#s-manual').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#s-manual-go').click(); } };
+
+/** 数量分スキャンし終わったら「完了」を大きく表示 → 自動で店舗一覧へ戻る */
+let doneTimer = null;
+function finishStore(row, locMsg) {
+  stopCam();
+  $('#doneov-s').textContent = `${row.name}　${row.need} / ${row.need} 口`;
+  $('#doneov-w').textContent = locMsg || '';
+  $('#doneov-w').classList.toggle('hidden', !locMsg);
+  $('#doneov').classList.remove('hidden');
+  clearTimeout(doneTimer);
+  doneTimer = setTimeout(closeDone, locMsg ? 3000 : 1500); // 場所注意のときは長めに表示
+}
+function closeDone() {
+  clearTimeout(doneTimer);
+  if ($('#doneov').classList.contains('hidden')) return;
+  $('#doneov').classList.add('hidden');
+  if (S.view === 'store') backHome();
+}
+$('#doneov').onclick = closeDone;
+$('#s-back').onclick = backHome;
 $('#s-photo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scanPhoto(f); };
 $('#s-cam').onclick = () => camOn ? stopCam() : startCam();
 $('#s-autocam').onchange = () => LS.set('autocam', $('#s-autocam').checked ? '1' : '0');
-$('#s-next').onclick = () => {
-  const list = courseRows(); const i = list.findIndex(r => r.cd === S.cur.cd);
-  const nx = list.slice(i + 1).concat(list.slice(0, i)).find(r => r.state !== '完了');
-  if (!nx) { toast('未完了の店舗はありません'); show('home'); renderHome(); return; }
-  stopCam().then(() => openStore(nx.bin, nx.cd));
-};
-$('#s-undo').onclick = async () => {
-  const r = curRow(); if (!r || r.done <= 0) return;
-  if (!confirm(`「${r.name}」の読取数を 1 つ取り消しますか？`)) return;
-  await flush();
-  if (S.pending.length) { toast('未送信のデータがあります。電波の良い場所で再度お試しください', 4000); return; }
-  try {
-    const res = await api('undoScan', S.token, S.date, r.bin, r.cd);
-    applyServerRow(res.row); banner('idle', '取り消しました', `${res.row.done} / ${res.row.need} 口`);
-  } catch (e) { toast(errMsg(e), 4000); }
-};
 
 /* ======================= 送信キュー（電波が悪くても読取を失わない） ======================= */
 let flushing = null, retryTimer = null;
@@ -656,6 +801,7 @@ async function scanLoop() {
 }
 
 function onCamCode(text) {
+  if (!camOn || S.view !== 'store') return; // 完了で一覧へ戻った後に届いた読取は無視
   // 同じラベルを映し続けている間は数えない。一度カメラから外せば次の荷物として数える
   const now = Date.now(), gap = (Number(S.settings.gap) || 0) * 1000;
   if (text === last.text && now - last.seen < gap) { last.seen = now; return; }
@@ -778,9 +924,14 @@ async function parseFile(file) {
   }
   return rows;
 }
-$('#i-file').onchange = async e => {
+$('#i-file').onchange = e => handleFiles(e.target.files);
+const drop = $('#i-drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+async function handleFiles(fileList) {
   parsed = []; $('#i-result').innerHTML = ''; $('#i-run').disabled = true;
-  const files = Array.from(e.target.files || []); if (!files.length) { $('#i-preview').innerHTML = ''; return; }
+  const files = Array.from(fileList || []); if (!files.length) { $('#i-preview').innerHTML = ''; return; }
   $('#i-preview').innerHTML = '<span class="muted">読み込み中…</span>';
   try { await ensureXLSX(); } catch (err) { $('#i-preview').innerHTML = `<div class="err">${esc(errMsg(err))}</div>`; return; }
   const html = [];
@@ -810,6 +961,12 @@ $('#i-run').onclick = async () => {
   }
   $('#i-result').innerHTML = out.join('<br>');
   parsed = []; $('#i-file').value = '';
+  // 新しい店舗の位置（緯度・経度）を続けて取得
+  const geoLine = document.createElement('div'); geoLine.className = 'muted'; $('#i-result').appendChild(geoLine);
+  try {
+    const st = await runGeocode(false, x => { geoLine.textContent = `店舗の位置を取得中…（残り ${x.pending} 件）`; });
+    geoLine.textContent = `店舗の位置：取得済 ${st.ok}／取得失敗 ${st.failed}` + (st.failed ? '（失敗した店舗は「店舗マスタ」で手入力できます）' : '');
+  } catch (e) { geoLine.textContent = '店舗の位置の取得を中断しました：' + errMsg(e) + '（管理 → 設定 から再実行できます）'; }
   const t = new Date();
   if (!S.date || !S.dates.includes(S.date)) pickDate(`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`);
   renderDates(); S.rows = []; loadDay();
@@ -836,8 +993,8 @@ $('#p-date').onchange = loadProg;
 function progDetail(b) {
   $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = b;
   $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th></th></tr>' + progRows.filter(r => r.bin === b).map(r => `
-    <tr><td>${esc(r.name)}<div class="muted">${esc(r.cd)}　${esc(r.staff)}　${esc(r.comp || r.first)}</div></td>
-    <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}</td>
+    <tr><td>${esc(r.name)}<div class="muted">${esc(r.cd)}　${esc(r.staff)}　${esc(r.comp || r.first)}${r.lat == null ? '　（店舗位置なし）' : ''}</div></td>
+    <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}</td>
     <td>${r.done > 0 ? `<button class="link" data-cd="${esc(r.cd)}">リセット</button>` : ''}</td></tr>`).join('');
   $$('#p-detail .link').forEach(x => x.onclick = async () => {
     const r = progRows.find(y => y.bin === b && y.cd === x.dataset.cd);
@@ -892,13 +1049,42 @@ $('#e-save').onclick = async () => {
 
 /* ---- 設定 ---- */
 async function loadSettings() {
-  try { const s = await api('getSettingsAdmin', S.token); $('#c-prefix').value = s.prefix; $('#c-gap').value = s.gap; $('#c-ret').value = s.retention; } catch (e) { toast(errMsg(e)); }
+  try {
+    const s = await api('getSettingsAdmin', S.token);
+    $('#c-prefix').value = s.prefix; $('#c-gap').value = s.gap; $('#c-ret').value = s.retention; $('#c-geo').value = s.geoDist;
+  } catch (e) { toast(errMsg(e)); }
+  try { showGeoStatus(await api('getStoreStatus', S.token)); } catch (e) {}
 }
 $('#c-save').onclick = async () => {
   try {
-    const s = await api('saveSettings', S.token, { prefix: $('#c-prefix').value, gap: $('#c-gap').value, retention: $('#c-ret').value });
-    S.settings.prefix = s.prefix; S.settings.gap = s.gap; toast('保存しました（ドライバー端末は次回起動時に反映）', 4000);
+    const s = await api('saveSettings', S.token, { prefix: $('#c-prefix').value, gap: $('#c-gap').value, retention: $('#c-ret').value, geoDist: $('#c-geo').value });
+    S.settings.prefix = s.prefix; S.settings.gap = s.gap; S.settings.geoDist = s.geoDist;
+    toast('保存しました（ドライバー端末は次回起動時に反映）', 4000);
   } catch (e) { toast(errMsg(e), 4000); }
+};
+
+/* ---- 店舗の位置（住所 → 緯度・経度） ---- */
+function showGeoStatus(st, extra) {
+  $('#g-status').innerHTML = `店舗 ${st.total} 件：取得済 ${st.ok}／未取得 ${st.pending}／取得失敗 ${st.failed}` +
+    (st.failed ? '<br>※ 取得失敗の店舗は「店舗マスタ」で緯度・経度を手入力してください' : '') + (extra ? '<br>' + extra : '');
+}
+/** 未取得がなくなるまで繰り返し調べる（1回あたり約20秒） */
+async function runGeocode(init, onProgress) {
+  let st, first = true;
+  do {
+    st = await api('geocodePending', S.token, init && first);
+    first = false;
+    onProgress && onProgress(st);
+    if (st.error) throw new Error(st.error);
+  } while (st.pending > 0 && st.done > 0);
+  return st;
+}
+$('#g-run').onclick = async () => {
+  $('#g-run').disabled = true;
+  $('#g-status').textContent = '店舗の位置を調べています…';
+  try { const st = await runGeocode(true, x => showGeoStatus(x, '調べています…')); showGeoStatus(st, '完了しました'); S.rows = []; loadDay(); }
+  catch (e) { toast(errMsg(e), 5000); }
+  finally { $('#g-run').disabled = false; }
 };
 $('#c-test-go').onclick = () => {
   const v = $('#c-test').value.trim(); if (!v) return;
