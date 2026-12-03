@@ -102,6 +102,19 @@
   .card.st-途中 .cnt { background: var(--partbg); }
   .card.st-完了 { opacity: .6; } .card.st-完了 .cnt { background: var(--okbg); }
   .card:active { transform: scale(.98); }
+  #ngov { position: fixed; inset: 0; z-index: 60; background: #d60000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; animation: ngflash .25s 4 alternate; overflow: auto; }
+  @keyframes ngflash { from { background: #d60000; } to { background: #7a0000; } }
+  #ngov .ic { font-size: 84px; line-height: 1; font-weight: 900; }
+  #ngov .t { font-size: 36px; font-weight: 900; margin-top: 4px; }
+  #ngov .b { width: 100%; max-width: 420px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.25); font-size: 15px; font-weight: 700; }
+  #ngov .b b { display: block; font-size: 44px; line-height: 1.15; font-weight: 900; overflow-wrap: anywhere; }
+  #ngov .m { margin-top: 12px; font-size: 16px; font-weight: 700; }
+  #ngov button { width: 100%; max-width: 420px; margin-top: 20px; padding: 18px; border: 0; border-radius: 14px; background: #fff; color: #b00000; font-size: 22px; font-weight: 900; }
+  .card.st-完了 { opacity: .8; }
+  .card .cnt .tm { display: block; font-size: 16px; line-height: 1.2; white-space: nowrap; }
+  #s-next { position: absolute; inset: 0; z-index: 5; width: 100%; border: 0; background: rgba(15,95,50,.93); color: #fff; font-size: 30px; font-weight: 900; line-height: 1.4; }
+  #s-next small { display: block; font-size: 16px; font-weight: 700; }
   /* 似た店舗名が多いので、店番を一番大きく見せる */
   .card .top { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
   .card .cd { font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: .02em; color: var(--pri); }
@@ -229,6 +242,7 @@
     <div id="reader" class="off">
       <video id="video" playsinline muted autoplay></video>
       <div class="guide"></div>
+      <button id="s-next" class="hidden"></button>
       <button class="torch hidden" id="s-torch">💡 ライト</button>
     </div>
     <details class="more">
@@ -337,6 +351,12 @@
   <div class="s" id="doneov-s"></div>
   <div class="w hidden" id="doneov-w"></div>
   <div class="h">タップで一覧へ戻る</div>
+</div>
+<div id="ngov" class="hidden" role="alertdialog">
+  <div class="ic">✕</div><div class="t" id="ng-t"></div>
+  <div class="b" id="ng-a"></div><div class="b" id="ng-b"></div>
+  <div class="m" id="ng-m"></div>
+  <button id="ng-ok">確認しました</button>
 </div>
 <div id="toast"></div>
 
@@ -603,18 +623,25 @@ function renderHome() {
         <div class="nm">${esc(r.name)}</div>
         <div class="ad">${esc(r.addr)}</div>
       </div>
-      <div class="cnt">${r.state === '完了' ? '✓' : `${r.done}<small>/${r.need}</small>`}</div>
+      <div class="cnt">${r.state === '完了' ? '✓' + (r.comp ? `<span class="tm">${esc(compTime(r))}</span>` : '') : `${r.done}<small>/${r.need}</small>`}</div>
     </div>`).join('') : '<div class="box center muted">すべて完了しました 🎉</div>';
   $$('#h-list .card').forEach(c => c.onclick = () => openStore(S.course, c.dataset.cd));
 }
-function courseRows() { return S.rows.filter(r => r.bin === S.course && (!S.ampm || r.ampm === S.ampm)); }
+/** 完了した時刻。納品日と違う日に読んだ場合は日付も付ける */
+const compTime = r => (r.comp.slice(0, 10).replace(/\D/g, '') === S.date ? '' : r.comp.slice(5, 10) + ' ') + r.comp.slice(11, 16);
+const nowStr = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+/** 回る順番のデータができるまでは、探しやすいように店番の小さい順 */
+function courseRows() {
+  return S.rows.filter(r => r.bin === S.course && (!S.ampm || r.ampm === S.ampm))
+    .sort((a, b) => (Number(a.cd) || 0) - (Number(b.cd) || 0));
+}
 $('#h-course').onchange = () => { S.course = $('#h-course').value; LS.set('course', S.course); S.ampm = ''; LS.set('ampm', ''); renderHome(); };
 $('#h-hide').onclick = () => { S.hideDone = !S.hideDone; LS.set('hideDone', S.hideDone ? '1' : '0'); renderHome(); };
 
 /* ======================= 店舗（検品） ======================= */
 const curRow = () => S.cur && S.rows.find(r => r.bin === S.cur.bin && r.cd === S.cur.cd);
 function openStore(bin, cd) {
-  S.cur = { bin, cd, t: Date.now() };
+  S.cur = { bin, cd, t: Date.now() }; setHold(0);
   getDetector().catch(() => {});
   show('store');
   banner('idle', '読取待ち', '店舗ラベルのバーコードにカメラをかざしてください');
@@ -721,12 +748,13 @@ function onScan(raw) {
       item.blocked = true;
       banner('ng', '場所が違います', `店舗から約${fmtDist(loc.dist)}離れているため数えていません。店舗の近くで、バーコードを一度外してから読み直してください`);
       sound('ng'); refreshGeo();
+      showNg('場所が違います', ['開いている店舗', row.cd, row.name], ['店舗からの距離', '約' + fmtDist(loc.dist)], '数えていません。店舗に着いてから読んでください');
       if (!S.settings.geoBlock) return;
       row.locWarn = (row.locWarn || 0) + 1;
     } else {
       row.done++; item.inc = true; fixState(row);
-      if (row.state === '完了') { banner('done', '完了', `${row.done} / ${row.need} 口　すべて揃いました`); sound('done'); }
-      else { banner('ok', '一致', `${row.done} / ${row.need} 口　残り ${row.need - row.done} 口`); sound('ok'); }
+      if (row.state === '完了') { row.comp = nowStr(); banner('done', '完了', `${row.done} / ${row.need} 口　すべて揃いました`); sound('done'); }
+      else { banner('ok', '一致', `${row.done} / ${row.need} 口　残り ${row.need - row.done} 口`); sound('ok'); if (camOn) setHold(row.done + 1); }
     }
     if (locMsg && !item.blocked) {
       // バーコードは一致・場所が離れている → 数えた上で警告
@@ -738,12 +766,28 @@ function onScan(raw) {
     const o = findOwner(c, row.bin);
     banner('ng', '不一致', o ? `この荷物は ${o.cd}「${o.name}」${o.bin !== row.bin ? '（' + o.bin + '）' : ''}宛です` : `読取値 ${raw} は該当する店舗がありません`);
     sound('ng');
+    showNg('不一致', o ? ['読んだ荷物', o.cd, o.name + (o.bin !== row.bin ? '（' + o.bin + '）' : '')] : ['読んだ荷物', String(raw), '該当する店舗がありません'],
+      ['開いている店舗', row.cd, row.name], '数えていません。荷物と店番を確かめてください');
   }
   S.pending.push(item); savePending();
   renderStore();
   flush();
   if (item.inc && row.state === '完了') finishStore(row, locMsg);
 }
+
+/** 間違いは画面全体を赤くして止める（消音中の iPhone は音も振動も出ないため）。「確認しました」を押すまで次を読まない */
+let ngOn = false;
+function showNg(title, a, b, msg) {
+  const box = (q, x) => { const e = $(q); e.textContent = ''; e.classList.toggle('hidden', !x); if (!x) return;
+    const n = document.createElement('b'); n.textContent = x[1]; e.append(x[0], n, x[2] || ''); };
+  ngOn = true;
+  $('#ng-t').textContent = title; box('#ng-a', a); box('#ng-b', b); $('#ng-m').textContent = msg;
+  $('#ngov').classList.remove('hidden');
+}
+$('#ng-ok').onclick = () => {
+  ngOn = false; $('#ngov').classList.add('hidden');
+  last.seen = Date.now(); // 同じラベルが映ったままなら、すぐには読み直さない
+};
 
 /** 数量分スキャンし終わったら「完了」を大きく表示 → 自動で店舗一覧へ戻る */
 let doneTimer = null;
@@ -828,6 +872,17 @@ function getDetector() {
   return detectorP;
 }
 
+/* 1口読むごとに止め、ボタンを押してから次の箱を読む（どの箱も同じ番号なので、1箱を何口も数えないため） */
+let hold = false;
+function setHold(n) {
+  hold = n > 0;
+  $('#s-next').classList.toggle('hidden', !hold);
+  if (hold) $('#s-next').innerHTML = `${n} 箱目を読む<small>次の箱にカメラを向けてタップ</small>`;
+}
+$('#s-next').onclick = () => {
+  const r = curRow(); setHold(0); last = { text: '', seen: 0 };
+  if (r) banner('idle', `${r.done + 1} 箱目を読取中`, '次の箱のバーコードにカメラをかざしてください');
+};
 let camOn = false, stream = null, torchOn = false, last = { text: '', seen: 0 };
 const video = $('#video');
 const cvs = document.createElement('canvas');
@@ -889,7 +944,9 @@ async function scanLoop() {
 
 function onCamCode(text) {
   if (!camOn || S.view !== 'store') return; // 完了で一覧へ戻った後に届いた読取は無視
-  // 同じラベルを映し続けている間は数えない。一度カメラから外せば次の荷物として数える
+  if (ngOn) return; // 赤い画面を確認するまで読まない
+  if (hold) return; // 「○箱目を読む」を押すまで読まない
+  // 不一致などのとき、同じラベルを映し続けている間は繰り返さない
   const now = Date.now(), gap = Math.max(1, Number(S.settings.gap) || 1.5) * 1000; // 0 だと1箱を何口も数えてしまうので、最低1秒
   if (text === last.text && now - last.seen < gap) { last.seen = now; return; }
   last = { text, seen: now };
@@ -897,7 +954,7 @@ function onCamCode(text) {
 }
 
 async function stopCam() {
-  camOn = false;
+  camOn = false; setHold(0);
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   video.srcObject = null; torchOn = false;
   $('#reader').classList.add('off');
@@ -947,9 +1004,9 @@ function tone(f, d, t0, type) {
 function sound(k) {
   if (k === 'ok') tone(1200, .12);
   else if (k === 'done') { tone(1200, .1); tone(1700, .2, .13); }
-  else if (k === 'ng') { tone(220, .35, 0, 'square'); tone(220, .35, .45, 'square'); }
+  else if (k === 'ng') { [0, .4, .8].forEach(s => { tone(880, .3, s, 'square'); tone(622, .3, s, 'square'); }); }
   else tone(600, .25, 0, 'triangle');
-  try { navigator.vibrate && navigator.vibrate(k === 'ng' ? [300, 120, 300] : k === 'warn' ? [150] : [60]); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(k === 'ng' ? [500, 120, 500, 120, 500] : k === 'warn' ? [150] : [60]); } catch (e) {}
 }
 document.addEventListener('pointerdown', () => ac(), { once: true });
 
