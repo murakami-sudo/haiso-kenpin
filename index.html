@@ -597,9 +597,16 @@ const pendingInc = row => S.pending.filter(p => p.inc && p.date === S.date && p.
 const fixState = r => { r.state = r.done <= 0 ? '未' : r.done >= r.need ? '完了' : '途中'; };
 
 /* ======================= コース・店舗一覧 ======================= */
+/** コース名の先頭の番号（①〜⑳、(21) など）。番号がなければ最後 */
+function binNo(b) {
+  const s = String(b).trim(), c = s.charAt(0);
+  if (/[①-⑳㉑-㉟㊱-㊿]/.test(c)) return Number(c.normalize('NFKC'));
+  const m = s.normalize('NFKC').match(/^\(?\s*(\d+)/);
+  return m ? Number(m[1]) : 9999;
+}
+const binsOf = rows => [...new Set(rows.map(r => r.bin))].sort((a, b) => binNo(a) - binNo(b) || (a < b ? -1 : a > b ? 1 : 0));
 function renderHome() {
-  const bins = [];
-  S.rows.forEach(r => { if (!bins.includes(r.bin)) bins.push(r.bin); });
+  const bins = binsOf(S.rows);
   const binStat = b => { const rs = S.rows.filter(r => r.bin === b); return `${rs.length}件/${rs.reduce((t, r) => t + r.need, 0)}口`; }; // そのコースの店舗数と荷物の数
   $('#h-course').innerHTML = '<option value="">コースを選択してください</option>' +
     bins.map(b => `<option value="${esc(b)}">${esc(b)}（${binStat(b)}）</option>`).join('');
@@ -1137,7 +1144,7 @@ async function loadProg() {
     if (seq !== progSeq) return; // 読み込み中に納品日が変わった
     progRows = rows; progAt = Date.now(); renderFind();
   } catch (e) { if (seq !== progSeq) return; $('#p-found').innerHTML = ''; $('#p-sum').innerHTML = `<tr><td class="err">${esc(errMsg(e))}</td></tr>`; return; }
-  const bins = []; progRows.forEach(r => { if (!bins.includes(r.bin)) bins.push(r.bin); });
+  const bins = binsOf(progRows);
   $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
     const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length;
     const pk = rs.reduce((a, r) => a + r.need, 0), pd = rs.reduce((a, r) => a + Math.min(r.done, r.need), 0);
