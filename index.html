@@ -151,6 +151,7 @@
 <body>
 <header>
   <button id="h-back" class="hidden">◀</button>
+  <svg id="h-todo" class="hidden" viewBox="66 22 380 322" width="40" height="34" style="flex:0 0 auto" aria-hidden="true"><use href="#todo"/></svg>
   <div class="ttl" id="h-title">とどけたログ</div>
   <span id="h-pend" class="badge hidden"></span>
   <button id="h-reload" class="hidden" title="更新">⟳</button>
@@ -161,7 +162,7 @@
   <!-- ログイン -->
   <section id="v-login" class="view">
     <div class="box">
-      <div class="center" aria-hidden="true"><svg width="130" height="130" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M40 540C40 430 78 372 100 300c10-34 12-60 20-90h272c8 30 10 56 20 90 22 72 60 130 60 240z" fill="#8a6f5c"/>
+      <div class="center" aria-hidden="true"><svg width="130" height="130" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g id="todo"><path d="M40 540C40 430 78 372 100 300c10-34 12-60 20-90h272c8 30 10 56 20 90 22 72 60 130 60 240z" fill="#8a6f5c"/>
 <path d="M256 70c-92 0-142 62-142 142 0 96 60 142 142 142s142-46 142-142c0-80-50-142-142-142z" fill="#a08370"/>
 <path d="M118 206c-18 4-28 20-26 38 16 2 28-6 34-20zM394 206c18 4 28 20 26 38-16 2-28-6-34-20z" fill="#6d5546"/>
 <path d="M116 158C120 78 180 34 256 34s136 44 140 124z" fill="#ffc531"/>
@@ -178,7 +179,7 @@
 <circle cx="190" cy="276" r="4" fill="#8a6f5c"/><circle cx="206" cy="300" r="4" fill="#8a6f5c"/><circle cx="322" cy="276" r="4" fill="#8a6f5c"/><circle cx="306" cy="300" r="4" fill="#8a6f5c"/>
 <rect x="146" y="362" width="220" height="180" rx="12" fill="#e8b36a"/><path d="M146 374a12 12 0 0 1 12-12h196a12 12 0 0 1 12 12v24H146z" fill="#d09a52"/><rect x="236" y="362" width="40" height="36" fill="#f8e3ba"/>
 <path d="M206 448l36 36 64-70" fill="none" stroke="#1f9d55" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M74 366c-34 40-44 92-26 122 44 6 104-12 148-50 8-8 2-18-8-16-12 2-18 0-22-6-20-34-52-56-92-50z" fill="#5f4a3d"/><path d="M438 366c34 40 44 92 26 122-44 6-104-12-148-50-8-8-2-18 8-16 12 2 18 0 22-6 20-34 52-56 92-50z" fill="#5f4a3d"/></svg></div><h2 style="margin:0 0 6px">ログイン</h2>
+<path d="M74 366c-34 40-44 92-26 122 44 6 104-12 148-50 8-8 2-18-8-16-12 2-18 0-22-6-20-34-52-56-92-50z" fill="#5f4a3d"/><path d="M438 366c34 40 44 92 26 122-44 6-104-12-148-50-8-8-2-18 8-16 12 2 18 0 22-6 20-34 52-56 92-50z" fill="#5f4a3d"/></g></svg></div><h2 style="margin:0 0 6px">ログイン</h2>
       <div class="muted">一度ログインすると、この端末ではログアウトするまでログイン状態が続きます。</div>
       <label class="f">社員ID</label>
       <input id="l-id" type="text" inputmode="numeric" autocomplete="username">
@@ -438,6 +439,7 @@ function show(v) {
   document.body.dataset.view = v;
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $('#h-back').classList.toggle('hidden', v === 'home' || v === 'login');
+  $('#h-todo').classList.toggle('hidden', v !== 'home');
   $('#h-back').textContent = v === 'store' ? '◀ 一覧' : '◀ 戻る';
   $('#h-reload').classList.toggle('hidden', v !== 'home');
   $('#h-admin').classList.toggle('hidden', !(S.user && S.user.admin) || v !== 'home');
