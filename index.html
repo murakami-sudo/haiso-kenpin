@@ -381,7 +381,7 @@ const errMsg = e => String((e && e.message) || e || '').replace(/^Error:\s*/, ''
    max = 送る回数の上限、limit = あきらめるまでの時間。
    二重に実行されると困る処理（社員の保存・取込など）は送り直さない。 */
 const RETRY = {
-  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 }, listLogins: { gap: 5000, max: 4 },
+  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 }, listLogins: { gap: 5000, max: 4 }, scanDistances: { gap: 8000, max: 3 },
   getSettingsAdmin: { gap: 5000, max: 4 }, getStoreStatus: { gap: 5000, max: 4 }, saveSettings: { gap: 8000, max: 3 },
   login: { gap: 8000, max: 3 },
   scan: { gap: 8000, max: 3 }, // scanId で二重計上を防いでいる
@@ -1149,9 +1149,10 @@ $('#p-load').onclick = loadProg;
 $('#p-date').onchange = loadProg;
 function progDetail(b) {
   $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = b;
-  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th></th></tr>' + progRows.filter(r => r.bin === b).map(r => `
+  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th>読んだ場所</th><th></th></tr>' + progRows.filter(r => r.bin === b).map(r => `
     <tr><td>${esc(r.name)}<div class="muted">${esc(r.cd)}　${esc(r.staff)}　${esc(r.comp || r.first)}${r.lat == null ? '　（店舗位置なし）' : ''}</div></td>
     <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}</td>
+    <td data-dist="${esc(r.cd)}" class="muted">読み込み中…</td>
     <td>${r.done > 0 ? `<button class="link" data-cd="${esc(r.cd)}">リセット</button>` : ''}</td></tr>`).join('');
   $$('#p-detail .link').forEach(x => x.onclick = async () => {
     const r = progRows.find(y => y.bin === b && y.cd === x.dataset.cd);
@@ -1163,6 +1164,29 @@ function progDetail(b) {
     } catch (e) { toast(errMsg(e), 4000); }
   });
   $('#p-detail-box').scrollIntoView({ behavior: 'smooth' });
+  loadDist(b);
+}
+/** 読んだ場所と店舗の距離。コースを開いたときだけ、あとから読み込んで埋める */
+let distSeq = 0;
+async function loadDist(b) {
+  const seq = ++distSeq, d = $('#p-date').value;
+  let m = null, err = '';
+  try { m = await api('scanDistances', S.token, d, b); }
+  catch (e) { err = /不明な処理/.test(errMsg(e)) ? 'コード.gs の更新が必要' : '読み込めません'; }
+  if (seq !== distSeq) return; // 別のコースを開いた
+  $$('#p-detail [data-dist]').forEach(td => {
+    td.innerHTML = m ? distCell(m[td.dataset.dist], progRows.find(r => r.bin === b && r.cd === td.dataset.dist)) : esc(err);
+  });
+}
+function distCell(o, row) {
+  if (!o) return '-';
+  const known = o.on.filter(x => x.d != null).sort((a, b) => b.d - a.d), far = known[0], lost = o.on.length - known.length;
+  let s = '';
+  if (far) s += `<div style="font-weight:700;color:${known.some(x => x.warn) ? 'var(--ng)' : 'var(--ok)'}">${known.some(x => x.warn) ? '⚠ ' : ''}${known.length > 1 ? '最大 ' : ''}${fmtDist(far.d)}</div>` +
+    (far.acc > 100 ? `<div class="muted">誤差 ±${fmtDist(far.acc)}</div>` : '');
+  if (lost) s += `<div style="color:var(--part);font-weight:700">${row && row.lat == null ? '店舗の位置が未登録' : '距離不明'}${o.on.length > 1 ? `（${lost}回）` : ''}</div>`;
+  if (o.ng) s += `<div class="muted">離れていて止めた ${o.ng}回（最大 ${fmtDist(o.ngMax)}）</div>`;
+  return s || '-';
 }
 
 /* 店舗の検索（電話の問い合わせ用）。取得済みの1日分を画面の中で絞り込むだけで、データは変更しない */
