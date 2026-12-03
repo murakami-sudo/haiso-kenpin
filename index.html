@@ -313,7 +313,12 @@
           <button class="btn" id="e-save">保存</button>
         </div>
       </div>
-      <div class="box tbl"><table id="e-list"></table></div>
+      <div class="box">
+        <b>社員一覧・ログイン状況</b>
+        <div id="e-sum" style="margin:6px 0"></div>
+        <div class="muted" style="margin-bottom:8px">「最終確認」は使っている間およそ6時間ごとに更新されるため、実際に最後に使った時刻とは少しずれます。同じ人が開き方を変えてログインすると、1台でも2件になることがあります。🔑 = PINあり（番号は「編集」で確認）</div>
+        <div class="tbl"><table id="e-list"></table></div>
+      </div>
     </div>
 
     <div id="t-set" class="tab hidden">
@@ -376,7 +381,7 @@ const errMsg = e => String((e && e.message) || e || '').replace(/^Error:\s*/, ''
    max = 送る回数の上限、limit = あきらめるまでの時間。
    二重に実行されると困る処理（社員の保存・取込など）は送り直さない。 */
 const RETRY = {
-  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 },
+  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 }, listLogins: { gap: 5000, max: 4 },
   getSettingsAdmin: { gap: 5000, max: 4 }, getStoreStatus: { gap: 5000, max: 4 }, saveSettings: { gap: 8000, max: 3 },
   login: { gap: 8000, max: 3 },
   scan: { gap: 8000, max: 3 }, // scanId で二重計上を防いでいる
@@ -1200,16 +1205,37 @@ $('#p-q').oninput = renderFind;
 $('#p-q').onfocus = () => { if (progAt && Date.now() - progAt > 60000) loadProg(); }; // 1分以上前の情報なら取り直す
 
 /* ---- 社員 ---- */
-let emps = [], editing = null;
+let emps = [], editing = null, logins = null, loginErr = '';
 async function loadEmps() {
   $('#e-list').innerHTML = '<tr><td class="muted">読み込み中…</td></tr>';
+  loadLogins();
   try { emps = await api('listEmployees', S.token); renderEmps(); } catch (e) { $('#e-list').innerHTML = `<tr><td class="err">${esc(errMsg(e))}</td></tr>`; }
+}
+async function loadLogins() {
+  logins = null; loginErr = '';
+  try { logins = await api('listLogins', S.token); }
+  catch (e) { loginErr = /不明な処理/.test(errMsg(e)) ? 'ログイン状況を見るには、コード.gs を新しいバージョンでデプロイしてください' : 'ログイン状況を読み込めません：' + errMsg(e); }
+  if (emps.length) renderEmps();
+}
+function devName(ua) {
+  return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'パソコン' : /Macintosh/.test(ua) ? 'Mac・iPad' : '不明な端末';
+}
+function loginsOf(e) { return (logins || []).filter(l => l.id === e.id).sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0); }
+function loginCell(e) {
+  if (!logins) return `<span class="muted">${loginErr ? '-' : '読み込み中…'}</span>`;
+  if (!e.active) return '<span class="muted">-</span>';
+  const l = loginsOf(e), t = s => esc(String(s).slice(5, 16));
+  if (!l.length) return '<span class="muted">ログインなし</span>';
+  return l.slice(0, 3).map(x => `<div style="white-space:nowrap">✅ ${devName(x.device)}　最終確認 ${t(x.last)}<div class="muted" style="padding-left:1.6em">${t(x.at)} にログイン</div></div>`).join('') +
+    (l.length > 3 ? `<div class="muted">ほか ${l.length - 3} 件</div>` : '');
 }
 function renderEmps() {
   $('#e-companies').innerHTML = [...new Set(emps.map(e => e.company))].map(c => `<option value="${esc(c)}">`).join('');
-  $('#e-list').innerHTML = '<tr><th>会社名</th><th>社員ID</th><th>名前</th><th>権限</th><th></th></tr>' + emps.map((e, i) => `
-    <tr style="${e.active ? '' : 'opacity:.45'}"><td>${esc(e.company)}</td><td>${esc(e.id)}</td><td>${esc(e.name)}${e.active ? '' : '（無効）'}</td>
-    <td>${e.admin ? '管理者' : ''}${e.pin ? ' 🔑' : ''}</td>
+  const act = emps.filter(e => e.active);
+  $('#e-sum').innerHTML = loginErr ? `<span class="err">${esc(loginErr)}</span>` : logins ? `ログイン中 <b>${act.filter(e => loginsOf(e).length).length}</b> 人 ／ 有効な社員 ${act.length} 人` : '';
+  $('#e-list').innerHTML = '<tr><th>会社名</th><th style="white-space:nowrap">社員ID</th><th>名前</th><th style="white-space:nowrap">権限</th><th>ログイン状況</th><th></th></tr>' + emps.map((e, i) => `
+    <tr style="${e.active ? '' : 'opacity:.45'}"><td style="min-width:6em">${esc(e.company)}</td><td>${esc(e.id)}</td><td style="min-width:6em">${esc(e.name)}${e.active ? '' : '（無効）'}</td>
+    <td style="white-space:nowrap">${e.admin ? '管理者' : ''}${e.pin ? ' 🔑' : ''}</td><td>${loginCell(e)}</td>
     <td style="white-space:nowrap"><button class="link" data-i="${i}" data-a="edit">編集</button>　<button class="link" data-i="${i}" data-a="rev">ログイン解除</button></td></tr>`).join('');
   $$('#e-list .link').forEach(x => x.onclick = () => {
     const e = emps[+x.dataset.i];
@@ -1223,7 +1249,7 @@ function renderEmps() {
 }
 async function revokeEmp(e) {
   if (!confirm(`${e.name} さんの全端末のログインを解除しますか？（次回は再ログインが必要）`)) return;
-  try { const n = await api('revokeEmployee', S.token, e.id); toast(`${n} 台の端末のログインを解除しました`); } catch (err) { toast(errMsg(err), 4000); }
+  try { const n = await api('revokeEmployee', S.token, e.id); toast(`${n} 件のログインを解除しました`); loadLogins(); } catch (err) { toast(errMsg(err), 4000); }
 }
 function clearEmpForm() {
   editing = null; $('#e-title').textContent = '社員の追加'; $('#e-cancel').textContent = 'クリア';
@@ -1233,7 +1259,7 @@ $('#e-cancel').onclick = clearEmpForm;
 $('#e-save').onclick = async () => {
   const emp = { company: $('#e-company').value.trim(), id: $('#e-id').value.trim(), name: $('#e-name').value.trim(), pin: $('#e-pin').value.trim(), admin: $('#e-admin').checked, active: $('#e-active').checked };
   $('#e-save').disabled = true; $('#e-err').textContent = '';
-  try { emps = await api('saveEmployee', S.token, emp, editing); renderEmps(); clearEmpForm(); toast('保存しました'); }
+  try { emps = await api('saveEmployee', S.token, emp, editing); renderEmps(); loadLogins(); clearEmpForm(); toast('保存しました'); }
   catch (e) { $('#e-err').textContent = errMsg(e); }
   finally { $('#e-save').disabled = false; }
 };
