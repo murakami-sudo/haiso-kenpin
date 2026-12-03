@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="配送検品">
+<meta name="apple-mobile-web-app-title" content="とどログ"><meta name="application-name" content="とどログ">
 <meta name="theme-color" content="#1f5fbf">
-<title>ルート配送 検品</title>
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><title>とどけたログ</title>
 <script>
   /* ▼▼▼ GAS をデプロイしたときの「ウェブアプリ URL」（…/exec）を貼り付けてください ▼▼▼ */
   const API_URL = 'https://script.google.com/macros/s/AKfycbySm69h-x-a0MzUqs79vxoNnKtGerC_8BY4qMKzatcevbP65dI-058Ioe-aQK06jQYABA/exec';
@@ -143,13 +143,15 @@
     #t-emp { display: grid; grid-template-columns: 360px 1fr; gap: 12px; align-items: start; }
     #t-emp.hidden { display: none; }
   }
+  .fcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .fcard .nm { font-weight: 700; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
 <header>
   <button id="h-back" class="hidden">◀</button>
-  <div class="ttl" id="h-title">ルート配送 検品</div>
+  <div class="ttl" id="h-title">とどけたログ</div>
   <span id="h-pend" class="badge hidden"></span>
   <button id="h-reload" class="hidden" title="更新">⟳</button>
   <button id="h-admin" class="hidden">管理</button>
@@ -159,7 +161,24 @@
   <!-- ログイン -->
   <section id="v-login" class="view">
     <div class="box">
-      <h2 style="margin:0 0 6px">ログイン</h2>
+      <div class="center" aria-hidden="true"><svg width="130" height="130" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M40 540C40 430 78 372 100 300c10-34 12-60 20-90h272c8 30 10 56 20 90 22 72 60 130 60 240z" fill="#8a6f5c"/>
+<path d="M256 70c-92 0-142 62-142 142 0 96 60 142 142 142s142-46 142-142c0-80-50-142-142-142z" fill="#a08370"/>
+<path d="M118 206c-18 4-28 20-26 38 16 2 28-6 34-20zM394 206c18 4 28 20 26 38-16 2-28-6-34-20z" fill="#6d5546"/>
+<path d="M116 158C120 78 180 34 256 34s136 44 140 124z" fill="#ffc531"/>
+<path d="M112 142h288v26H112z" fill="#f08c00"/>
+<path d="M140 166h232c12 0 18 9 9 15-30 20-74 27-125 27s-95-7-125-27c-9-6-3-15 9-15z" fill="#173f86"/>
+<circle cx="256" cy="94" r="27" fill="#fff"/><path d="M243 95l10 11 18-22" fill="none" stroke="#1f9d55" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="176" cy="236" r="16" fill="#241811"/><circle cx="181" cy="230" r="5.5" fill="#fff"/>
+<circle cx="336" cy="236" r="16" fill="#241811"/><circle cx="341" cy="230" r="5.5" fill="#fff"/>
+<ellipse cx="256" cy="256" rx="62" ry="40" fill="#d9c3af"/>
+<ellipse cx="208" cy="290" rx="62" ry="44" fill="#e8d6c4"/><ellipse cx="304" cy="290" rx="62" ry="44" fill="#e8d6c4"/>
+<path d="M256 268c-20 0-34-12-34-23s15-15 34-15 34 4 34 15-14 23-34 23z" fill="#241811"/>
+<path d="M256 268v24M222 304c10 16 30 14 34-8 4 22 24 24 34 8" fill="none" stroke="#241811" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M184 286c-34-2-64 2-92 12M184 302c-28 6-52 16-72 32M328 286c34-2 64 2 92 12M328 302c28 6 52 16 72 32" fill="none" stroke="#4d3a2e" stroke-width="6" stroke-linecap="round"/>
+<circle cx="190" cy="276" r="4" fill="#8a6f5c"/><circle cx="206" cy="300" r="4" fill="#8a6f5c"/><circle cx="322" cy="276" r="4" fill="#8a6f5c"/><circle cx="306" cy="300" r="4" fill="#8a6f5c"/>
+<rect x="146" y="362" width="220" height="180" rx="12" fill="#e8b36a"/><path d="M146 374a12 12 0 0 1 12-12h196a12 12 0 0 1 12 12v24H146z" fill="#d09a52"/><rect x="236" y="362" width="40" height="36" fill="#f8e3ba"/>
+<path d="M206 448l36 36 64-70" fill="none" stroke="#1f9d55" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M74 366c-34 40-44 92-26 122 44 6 104-12 148-50 8-8 2-18-8-16-12 2-18 0-22-6-20-34-52-56-92-50z" fill="#5f4a3d"/><path d="M438 366c34 40 44 92 26 122-44 6-104-12-148-50-8-8-2-18 8-16 12 2 18 0 22-6 20-34 52-56 92-50z" fill="#5f4a3d"/></svg></div><h2 style="margin:0 0 6px">ログイン</h2>
       <div class="muted">一度ログインすると、この端末ではログアウトするまでログイン状態が続きます。</div>
       <label class="f">社員ID</label>
       <input id="l-id" type="text" inputmode="numeric" autocomplete="username">
@@ -243,7 +262,10 @@
 
     <div id="t-prog" class="tab hidden">
       <div class="box">
-        <div class="row"><select id="p-date"></select><button class="btn sub" id="p-load" style="flex:0 0 auto">表示</button></div>
+        <div class="row"><select id="p-date"></select><button class="btn sub" id="p-load" style="flex:0 0 auto">最新にする</button></div>
+        <input type="text" id="p-q" placeholder="🔍 店舗名・店舗番号で検索（一部だけでも可）" autocomplete="off" style="margin-top:10px">
+        <div id="p-at" class="muted" style="margin-top:6px"></div>
+        <div id="p-found"></div>
         <div class="tbl" style="margin-top:10px"><table id="p-sum"></table></div>
       </div>
       <div class="box hidden" id="p-detail-box">
@@ -276,8 +298,8 @@
         <b>読取設定</b>
         <label class="f">JANプレフィックス（店舗コードの前に付く固定の数字。空欄 = 自動判定）</label>
         <input type="text" id="c-prefix" inputmode="numeric">
-        <label class="f">同じバーコードの再読取間隔（秒）</label>
-        <input type="number" id="c-gap" step="0.5" min="0">
+        <label class="f">同じバーコードの再読取間隔（秒・1以上。通常は1.5）</label>
+        <input type="number" id="c-gap" step="0.5" min="1">
         <label class="f">配送データの保持日数（0 = 削除しない）</label>
         <input type="number" id="c-ret" min="0">
         <label class="f">位置の判定距離（m）：店舗からこれ以上離れていたらスキャンを数えない（0 = 判定しない）</label>
@@ -419,7 +441,7 @@ function show(v) {
   $('#h-back').textContent = v === 'store' ? '◀ 一覧' : '◀ 戻る';
   $('#h-reload').classList.toggle('hidden', v !== 'home');
   $('#h-admin').classList.toggle('hidden', !(S.user && S.user.admin) || v !== 'home');
-  $('#h-title').textContent = v === 'admin' ? '管理' : v === 'store' ? (S.cur ? S.cur.bin : '') : 'ルート配送 検品';
+  $('#h-title').textContent = v === 'admin' ? '管理' : v === 'store' ? (S.cur ? S.cur.bin : '') : 'とどけたログ';
   if (v !== 'store') stopCam();
   if (v === 'login' || v === 'admin') stopGeo();
   window.scrollTo(0, 0);
@@ -855,7 +877,7 @@ async function scanLoop() {
 function onCamCode(text) {
   if (!camOn || S.view !== 'store') return; // 完了で一覧へ戻った後に届いた読取は無視
   // 同じラベルを映し続けている間は数えない。一度カメラから外せば次の荷物として数える
-  const now = Date.now(), gap = (Number(S.settings.gap) || 0) * 1000;
+  const now = Date.now(), gap = Math.max(1, Number(S.settings.gap) || 1.5) * 1000; // 0 だと1箱を何口も数えてしまうので、最低1秒
   if (text === last.text && now - last.seen < gap) { last.seen = now; return; }
   last = { text, seen: now };
   onScan(text);
@@ -922,7 +944,7 @@ document.addEventListener('pointerdown', () => ac(), { once: true });
 function openAdmin() {
   show('admin');
   $('#p-date').innerHTML = S.dates.slice().reverse().map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
-  $('#p-date').value = S.date;
+  $('#p-date').value = S.dates.includes(localToday()) ? localToday() : S.date;
   tab('imp');
 }
 function tab(t) {
@@ -1032,9 +1054,14 @@ $('#i-run').onclick = async () => {
 /* ---- 進捗 ---- */
 let progRows = [];
 async function loadProg() {
+  const seq = ++progSeq; progRows = []; progAt = 0; renderFind();
   const d = $('#p-date').value; if (!d) { $('#p-sum').innerHTML = '<tr><td class="muted">データがありません</td></tr>'; return; }
   $('#p-sum').innerHTML = '<tr><td class="muted">読み込み中…</td></tr>'; $('#p-detail-box').classList.add('hidden');
-  try { progRows = (await api('getDay', S.token, d)).rows; } catch (e) { $('#p-sum').innerHTML = `<tr><td class="err">${esc(errMsg(e))}</td></tr>`; return; }
+  try {
+    const rows = (await api('getDay', S.token, d)).rows;
+    if (seq !== progSeq) return; // 読み込み中に納品日が変わった
+    progRows = rows; progAt = Date.now(); renderFind();
+  } catch (e) { if (seq !== progSeq) return; $('#p-found').innerHTML = ''; $('#p-sum').innerHTML = `<tr><td class="err">${esc(errMsg(e))}</td></tr>`; return; }
   const bins = []; progRows.forEach(r => { if (!bins.includes(r.bin)) bins.push(r.bin); });
   $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
     const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length;
@@ -1056,12 +1083,51 @@ function progDetail(b) {
     if (!confirm(`「${r.name}」の読取数を 0 に戻しますか？`)) return;
     try {
       const res = await api('resetRow', S.token, $('#p-date').value, b, r.cd);
-      Object.assign(r, res.row); progDetail(b);
+      Object.assign(r, res.row); progDetail(b); renderFind();
       if ($('#p-date').value === S.date) applyServerRow(res.row);
     } catch (e) { toast(errMsg(e), 4000); }
   });
   $('#p-detail-box').scrollIntoView({ behavior: 'smooth' });
 }
+
+/* 店舗の検索（電話の問い合わせ用）。取得済みの1日分を画面の中で絞り込むだけで、データは変更しない */
+let progSeq = 0, progAt = 0;
+const kana = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const findKey = s => kana(s).replace(/[\s・･]/g, '');
+function findStores(q) {
+  const words = kana(q).split(/\s+/).map(findKey).filter(Boolean);
+  if (!words.length) return [];
+  const one = words.length === 1 && /^\d+$/.test(words[0]) ? z(words[0]) : '';
+  const hit = progRows.filter(r => words.every(w => /^\d+$/.test(w)
+    ? r.cd.startsWith(z(w)) || findKey(r.name).includes(w)
+    : findKey(r.name).includes(w) || findKey(r.addr).includes(w)));
+  return one ? hit.filter(r => r.cd === one).concat(hit.filter(r => r.cd !== one)) : hit; // 店舗番号がぴったり合うものを先頭に
+}
+function renderFind() {
+  const q = $('#p-q').value.trim(), out = $('#p-found');
+  $('#p-at').textContent = progAt ? `${new Date(progAt).toTimeString().slice(0, 5)} 時点の情報` : '';
+  if (!q) { out.innerHTML = ''; return; }
+  if (!progAt) { out.innerHTML = '<div class="muted" style="margin-top:10px">最新の情報を読み込み中…</div>'; return; }
+  const hit = findStores(q);
+  if (!hit.length) { out.innerHTML = `<div class="muted" style="margin-top:10px">${esc(fmtDate($('#p-date').value))} の配送に該当する店舗がありません</div>`; return; }
+  const tm = s => String(s || '').slice(5, 16);
+  out.innerHTML = `<div class="muted" style="margin-top:10px">${hit.length} 件${hit.length > 30 ? '（先頭の30件を表示。文字を足して絞り込んでください）' : ''}</div>` + hit.slice(0, 30).map(r => {
+    const rs = progRows.filter(x => x.bin === r.bin), fin = rs.filter(x => x.state === '完了');
+    const lastOne = fin.filter(x => x.comp).sort((a, b) => (a.comp < b.comp ? 1 : -1))[0];
+    const st = r.state === '完了' ? ['✅ 完了', 'var(--ok)', tm(r.comp)] : r.state === '途中' ? ['🚚 途中', 'var(--part)', tm(r.first) + '〜'] : ['⏳ 未', 'var(--sub)', ''];
+    return `<div class="fcard">
+      <div class="nm">${esc(r.name)}　<span class="muted">${esc(r.cd)}${r.ampm ? '　' + esc(r.ampm) : ''}</span></div>
+      <div class="muted">${esc(r.addr)}</div>
+      <div style="margin:6px 0;font-size:18px;font-weight:700;color:${st[1]}">${st[0]}　${r.done} / ${r.need} 口　${esc(st[2])}</div>
+      ${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}
+      <div>コース：<button class="link" data-b="${esc(r.bin)}">${esc(r.bin)}</button>${r.staff ? `　担当：${esc(r.staff)}` : ''}</div>
+      <div class="muted">このコースは ${rs.length} 店舗中 ${fin.length} 店舗完了${lastOne ? `（最後の完了 ${esc(tm(lastOne.comp))} ${esc(lastOne.name)}）` : ''}</div>
+    </div>`;
+  }).join('');
+  out.querySelectorAll('.link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
+}
+$('#p-q').oninput = renderFind;
+$('#p-q').onfocus = () => { if (progAt && Date.now() - progAt > 60000) loadProg(); }; // 1分以上前の情報なら取り直す
 
 /* ---- 社員 ---- */
 let emps = [], editing = null;
@@ -1111,6 +1177,8 @@ async function loadSettings() {
   try { showGeoStatus(await api('getStoreStatus', S.token)); } catch (e) {}
 }
 $('#c-save').onclick = async () => {
+  if (['#c-gap', '#c-ret', '#c-geo'].some(q => $(q).value.trim() === '')) { toast('空欄があります。数字がすべて表示されてから保存してください', 5000); return; }
+  if (!(Number($('#c-gap').value) >= 1)) { toast('再読取間隔は1秒以上にしてください（通常は1.5）', 5000); return; }
   try {
     const s = await api('saveSettings', S.token, { prefix: $('#c-prefix').value, gap: $('#c-gap').value, retention: $('#c-ret').value, geoDist: $('#c-geo').value });
     S.settings.prefix = s.prefix; S.settings.gap = s.gap; S.settings.geoDist = s.geoDist;
