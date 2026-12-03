@@ -102,6 +102,14 @@
   .card.st-途中 .cnt { background: var(--partbg); }
   .card.st-完了 { opacity: .6; } .card.st-完了 .cnt { background: var(--okbg); }
   .card:active { transform: scale(.98); }
+  /* 似た店舗名が多いので、店番を一番大きく見せる */
+  .card .top { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+  .card .cd { font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: .02em; color: var(--pri); }
+  .card .nm { font-size: 16px; margin-top: 2px; }
+  .sinfo .hd { display: flex; align-items: center; gap: 12px; }
+  .sinfo .cd { flex: 0 0 auto; font-size: 38px; font-weight: 900; line-height: 1.1; letter-spacing: .02em; color: var(--pri); }
+  .sinfo .hd .nm { flex: 1; min-width: 0; font-size: 17px; }
+  #doneov .c { font-size: 52px; font-weight: 900; line-height: 1.1; margin-top: 14px; }
   #v-store { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
   .sinfo { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .sinfo .nm { font-size: 20px; font-weight: 800; line-height: 1.3; }
@@ -211,7 +219,7 @@
   <!-- 店舗（検品） -->
   <section id="v-store" class="view">
     <div class="sinfo">
-      <div class="nm" id="s-name"></div>
+      <div class="hd"><div class="cd" id="s-cd"></div><div class="nm" id="s-name"></div></div>
       <div class="tg" id="s-tags"></div>
       <div class="slinks" id="s-links"></div>
       <div class="geo" id="s-geo"></div>
@@ -325,6 +333,7 @@
 <div id="doneov" class="hidden">
   <div class="ic">✓</div>
   <div class="t">完了</div>
+  <div class="c" id="doneov-c"></div>
   <div class="s" id="doneov-s"></div>
   <div class="w hidden" id="doneov-w"></div>
   <div class="h">タップで一覧へ戻る</div>
@@ -590,9 +599,9 @@ function renderHome() {
   $('#h-list').innerHTML = shown.length ? shown.map(r => `
     <div class="card st-${r.state}" data-cd="${esc(r.cd)}">
       <div style="flex:1;min-width:0">
+        <div class="top"><span class="cd">${esc(r.cd)}</span><span class="tg">${r.ampm ? `<span class="tag">${esc(r.ampm)}</span>` : ''}${r.need > 1 ? `<span class="tag warn">${r.need}口</span>` : ''}${r.kan && r.kan !== '通常梱包' ? `<span class="tag warn">${esc(r.kan)}</span>` : ''}</span></div>
         <div class="nm">${esc(r.name)}</div>
         <div class="ad">${esc(r.addr)}</div>
-        <div class="tg">${r.ampm ? `<span class="tag">${esc(r.ampm)}</span>` : ''}<span class="tag">${esc(r.cd)}</span>${r.need > 1 ? `<span class="tag warn">${r.need}口</span>` : ''}${r.kan && r.kan !== '通常梱包' ? `<span class="tag warn">${esc(r.kan)}</span>` : ''}</div>
       </div>
       <div class="cnt">${r.state === '完了' ? '✓' : `${r.done}<small>/${r.need}</small>`}</div>
     </div>`).join('') : '<div class="box center muted">すべて完了しました 🎉</div>';
@@ -675,7 +684,8 @@ function renderGeo() {
 function renderStore() {
   const r = curRow(); if (!r) return;
   $('#s-name').textContent = r.name;
-  $('#s-tags').innerHTML = [r.cd, r.ampm, r.kan, r.qty ? `出荷 ${r.qty}` : '']
+  $('#s-cd').textContent = r.cd;
+  $('#s-tags').innerHTML = [r.ampm, r.kan, r.qty ? `出荷 ${r.qty}` : '']
     .filter(Boolean).map(t => `<span class="tag ${t === r.kan && t !== '通常梱包' ? 'warn' : ''}">${esc(t)}</span>`).join('');
   const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.addr);
   $('#s-links').innerHTML = `<a href="${map}" target="_blank">📍 地図</a>` +
@@ -726,7 +736,7 @@ function onScan(raw) {
     }
   } else {
     const o = findOwner(c, row.bin);
-    banner('ng', '不一致', o ? `この荷物は「${o.name}」${o.bin !== row.bin ? '（' + o.bin + '）' : ''}宛です` : `読取値 ${raw} は該当する店舗がありません`);
+    banner('ng', '不一致', o ? `この荷物は ${o.cd}「${o.name}」${o.bin !== row.bin ? '（' + o.bin + '）' : ''}宛です` : `読取値 ${raw} は該当する店舗がありません`);
     sound('ng');
   }
   S.pending.push(item); savePending();
@@ -739,6 +749,7 @@ function onScan(raw) {
 let doneTimer = null;
 function finishStore(row, locMsg) {
   stopCam();
+  $('#doneov-c').textContent = row.cd;
   $('#doneov-s').textContent = `${row.name}　${row.need} / ${row.need} 口`;
   $('#doneov-w').textContent = locMsg || '';
   $('#doneov-w').classList.toggle('hidden', !locMsg);
