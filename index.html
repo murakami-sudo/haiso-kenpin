@@ -600,7 +600,7 @@ const fixState = r => { r.state = r.done <= 0 ? '未' : r.done >= r.need ? '完�
 function renderHome() {
   const bins = [];
   S.rows.forEach(r => { if (!bins.includes(r.bin)) bins.push(r.bin); });
-  const binStat = b => { const rs = S.rows.filter(r => r.bin === b); return `${rs.filter(r => r.state === '完了').length}/${rs.length}`; };
+  const binStat = b => { const rs = S.rows.filter(r => r.bin === b); return `${rs.length}件/${rs.reduce((t, r) => t + r.need, 0)}口`; }; // そのコースの店舗数と荷物の数
   $('#h-course').innerHTML = '<option value="">コースを選択してください</option>' +
     bins.map(b => `<option value="${esc(b)}">${esc(b)}（${binStat(b)}）</option>`).join('');
   if (S.course && bins.includes(S.course)) $('#h-course').value = S.course;
