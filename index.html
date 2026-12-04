@@ -216,8 +216,8 @@
   <section id="v-home" class="view">
     <div class="hbar">
       <div class="row">
-        <select id="h-date" style="flex:0 0 44%"></select>
-        <select id="h-course"></select>
+        <select id="h-date" style="flex:0 0 44%" autocomplete="off"></select>
+        <select id="h-course" autocomplete="off"></select>
       </div>
       <div class="chips"><span id="h-ampm"></span><button class="chip" id="h-hide">完了を隠す</button></div>
       <div class="prog"><div id="h-bar"></div></div>
@@ -286,7 +286,7 @@
 
     <div id="t-prog" class="tab hidden">
       <div class="box">
-        <div class="row"><select id="p-date"></select><button class="btn sub" id="p-load" style="flex:0 0 auto">最新にする</button></div>
+        <div class="row"><select id="p-date" autocomplete="off"></select><button class="btn sub" id="p-load" style="flex:0 0 auto">最新にする</button></div>
         <input type="text" id="p-q" placeholder="🔍 店舗名・店舗番号で検索（一部だけでも可）" autocomplete="off" style="margin-top:10px">
         <div id="p-at" class="muted" style="margin-top:6px"></div>
         <div id="p-found"></div>
@@ -562,7 +562,7 @@ async function boot() {
   if (c) {
     // 前回のデータで即座に表示
     applyBoot(c);
-    pickDate(localToday());
+    pickDate(localToday()); todayAt = localToday();
     if (day && day.date === S.date) S.rows = day.rows;
     renderDates(); show('home'); renderHome();
     if (!S.rows.length) $('#h-list').innerHTML = '<div class="center muted" style="padding:20px">最新データを取得中…</div>';
@@ -879,7 +879,20 @@ function updBadge() {
   b.textContent = '未送信 ' + n; b.classList.toggle('hidden', n === 0);
 }
 window.addEventListener('online', () => flush());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { flush(); keepToday(); } });
+// 「戻る」で戻ってきたとき：ブラウザが前の選択を戻すことがあるので、表示を中身に合わせ直す
+window.addEventListener('pageshow', () => { renderDates(); if (S.course) $('#h-course').value = S.course; keepToday(); });
+/**
+ * 開いた日（または最後に今日へ合わせた日）から日付が変わっていたら、今日の納品日に戻す。
+ * 一覧を見ているときだけ（読み取り中の店舗画面は邪魔しない）。
+ */
+let todayAt = localToday();
+function keepToday() {
+  if (!S.token || !S.user || localToday() === todayAt) return;
+  if (S.view !== 'home' && !(S.view === 'admin' && isViewer())) return;
+  todayAt = localToday();
+  boot(); // 納品日の一覧も取り直す（今日の分を夜に取り込んだ場合に備えて）
+}
 
 /* ======================= カメラ ======================= */
 /*
