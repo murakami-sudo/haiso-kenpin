@@ -1221,10 +1221,10 @@ function distCell(o, row) {
   if (!o) return '-';
   const known = o.on.filter(x => x.d != null).sort((a, b) => b.d - a.d), far = known[0], lost = o.on.length - known.length;
   let s = '';
-  if (far) s += `<div style="font-weight:700;color:${known.some(x => x.warn) ? 'var(--ng)' : 'var(--ok)'}">${known.some(x => x.warn) ? '⚠ ' : ''}${known.length > 1 ? '最大 ' : ''}${fmtDist(far.d)}</div>` +
+  if (far) s += `<div style="font-weight:700;color:${known.some(x => x.warn) ? 'var(--ng)' : 'var(--ok)'}">${known.some(x => x.warn) ? '⚠ ' : ''}${fmtDist(far.d)}</div>` +
     (far.acc > 100 ? `<div class="muted">誤差 ±${fmtDist(far.acc)}</div>` : '');
   if (lost) s += `<div style="color:var(--part);font-weight:700">${row && row.lat == null ? '店舗の位置が未登録' : '距離不明'}${o.on.length > 1 ? `（${lost}回）` : ''}</div>`;
-  if (o.ng) s += `<div class="muted">離れていて止めた ${o.ng}回（最大 ${fmtDist(o.ngMax)}）</div>`;
+  if (o.ng) s += `<div class="muted">離れていて止めた ${o.ng}回（${fmtDist(o.ngMax)}）</div>`;
   return s || '-';
 }
 
