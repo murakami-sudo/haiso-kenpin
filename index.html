@@ -77,6 +77,7 @@
   .tabs { display: flex; gap: 4px; margin-bottom: 12px; overflow-x: auto; }
   .tabs button { flex: 1; border: 0; background: #e7ecf4; padding: 10px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
   .tabs button.on { background: var(--pri); color: #fff; }
+  body.limited .tabs, body:not(.viewer) .viewer-only { display: none; } /* limited = 進捗だけの人（荷主様・協力会社管理者） */
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
   th { color: var(--sub); font-weight: 600; font-size: 12px; }
@@ -290,6 +291,7 @@
         <div id="p-at" class="muted" style="margin-top:6px"></div>
         <div id="p-found"></div>
         <div class="tbl" style="margin-top:10px"><table id="p-sum"></table></div>
+        <div class="viewer-only center muted" style="margin-top:16px"><span id="p-user"></span><br><button class="link" id="p-logout">この端末からログアウト</button></div>
       </div>
       <div class="box hidden" id="p-detail-box">
         <b id="p-detail-title"></b>
@@ -305,7 +307,13 @@
         <label class="f">社員ID（ログインに使用・全社で重複不可）</label><input type="text" id="e-id">
         <label class="f">名前</label><input type="text" id="e-name">
         <label class="f">PIN（任意・空欄ならIDだけでログイン）</label><input type="text" id="e-pin" inputmode="numeric">
-        <label class="ck"><input type="checkbox" id="e-admin"> 管理権限（取込・社員管理ができる）</label>
+        <label class="f">権限</label>
+        <select id="e-role">
+          <option value="">ドライバー（配送の読み取りだけ）</option>
+          <option value="admin">管理者（すべて）</option>
+          <option value="partner">協力会社の管理者（ドライバー画面＋進捗の確認）</option>
+          <option value="viewer">閲覧のみ（荷主様用：進捗の確認と検索だけ）</option>
+        </select>
         <label class="ck"><input type="checkbox" id="e-active" checked> 有効</label>
         <div class="err" id="e-err"></div>
         <div class="row" style="margin-top:8px">
@@ -467,7 +475,11 @@ function findOwner(c, bin) {
 
 /* ======================= 画面切替 ======================= */
 let homeScroll = 0;
+const isViewer = () => !!(S.user && S.user.viewer);
+const isLimited = () => !!(S.user && !S.user.admin && (S.user.viewer || S.user.partner)); // 管理画面は「進捗」だけ
+const canAdminView = () => !!(S.user && (S.user.admin || S.user.partner)); // 一覧の右上に管理（進捗）ボタン
 function show(v) {
+  if (v === 'home' && isViewer()) return openViewer(); // 荷主様は進捗の画面だけ
   if (S.view === 'home' && v !== 'home') homeScroll = window.scrollY;
   S.view = v;
   document.body.dataset.view = v;
@@ -476,8 +488,9 @@ function show(v) {
   $('#h-todo').classList.toggle('hidden', v !== 'home');
   $('#h-back').textContent = v === 'store' ? '◀ 一覧' : '◀ 戻る';
   $('#h-reload').classList.toggle('hidden', v !== 'home');
-  $('#h-admin').classList.toggle('hidden', !(S.user && S.user.admin) || v !== 'home');
-  $('#h-title').textContent = v === 'admin' ? '管理' : v === 'store' ? (S.cur ? S.cur.bin : '') : 'とどけたログ';
+  $('#h-admin').classList.toggle('hidden', !canAdminView() || v !== 'home');
+  if (isViewer()) $('#h-back').classList.add('hidden');
+  $('#h-title').textContent = v === 'admin' ? (isViewer() ? '配送の進捗' : isLimited() ? '進捗' : '管理') : v === 'store' ? (S.cur ? S.cur.bin : '') : 'とどけたログ';
   if (v !== 'store') stopCam();
   if (v === 'login' || v === 'admin') stopGeo();
   window.scrollTo(0, 0);
@@ -493,6 +506,7 @@ $('#h-admin').onclick = () => openAdmin();
 
 /* ======================= ログイン ======================= */
 function showLogin() {
+  document.body.classList.remove('viewer', 'limited');
   show('login');
   $('#l-id').focus();
 }
@@ -529,7 +543,11 @@ const localToday = () => { const t = new Date(); return `${t.getFullYear()}${Str
 function applyBoot(b) {
   S.user = b.user; S.dates = b.dates; S.settings = b.settings;
   $('#h-user').textContent = `${S.user.company}　${S.user.name}（${S.user.id}）`;
-  $('#h-admin').classList.toggle('hidden', !(S.user.admin && S.view === 'home'));
+  $('#h-admin').classList.toggle('hidden', !(canAdminView() && S.view === 'home'));
+  $('#h-admin').textContent = S.user.admin ? '管理' : '進捗';
+  document.body.classList.toggle('viewer', isViewer());
+  document.body.classList.toggle('limited', isLimited());
+  $('#p-user').textContent = $('#h-user').textContent;
 }
 function applyDay(date, rows) {
   S.date = date;
@@ -559,6 +577,7 @@ async function boot() {
     LS.set('boot', JSON.stringify({ user: b.user, dates: b.dates, settings: b.settings }));
     if (!want || S.date === want) applyDay(b.date, b.rows || []);
     renderDates(); renderHome();
+    if (isViewer()) openViewer(); // 納品日の一覧が届いたので取り直す
   } catch (e) {
     if (!S.token) return;
     if (!c) { $('#h-list').innerHTML = `<div class="box center"><div class="err">${esc(errMsg(e))}</div><button class="btn" style="margin-top:10px" onclick="boot()">再読み込み</button></div>`; return; }
@@ -1029,7 +1048,14 @@ function openAdmin() {
   $('#p-date').value = S.dates.includes(localToday()) ? localToday() : S.date;
   tab('imp');
 }
+/** 荷主様（閲覧のみ）：進捗タブだけの画面 */
+function openViewer() {
+  openAdmin();
+  tab('prog');
+}
+$('#p-logout').onclick = () => $('#h-logout').click();
 function tab(t) {
+  if (isLimited()) t = 'prog';
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   $$('.tab').forEach(x => x.classList.toggle('hidden', x.id !== 't-' + t));
   if (t === 'emp') loadEmps();
@@ -1154,13 +1180,19 @@ async function loadProg() {
 }
 $('#p-load').onclick = loadProg;
 $('#p-date').onchange = loadProg;
+/** 進捗のコース内の並び：完了（完了時刻の早い順＝回った順）→ 途中（読み始めの早い順）→ 未（店番順） */
+function progOrder(a, b) {
+  const g = r => (r.state === '完了' ? 0 : r.state === '途中' ? 1 : 2), t = r => (r.state === '完了' ? r.comp : r.first) || '';
+  return g(a) - g(b) || (g(a) < 2 ? (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0) : 0) || (Number(a.cd) || 0) - (Number(b.cd) || 0);
+}
 function progDetail(b) {
+  const V = !(S.user && S.user.admin); // 管理者以外（荷主様・協力会社管理者）は、リセットだけ出さない
   $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = b;
-  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th>読んだ場所</th><th></th></tr>' + progRows.filter(r => r.bin === b).map(r => `
+  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th>読んだ場所</th><th></th></tr>' + progRows.filter(r => r.bin === b).sort(progOrder).map(r => `
     <tr><td>${esc(r.name)}<div class="muted">${esc(r.cd)}　${esc(r.staff)}　${esc(r.comp || r.first)}${r.lat == null ? '　（店舗位置なし）' : ''}</div></td>
     <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}</td>
     <td data-dist="${esc(r.cd)}" class="muted">読み込み中…</td>
-    <td>${r.done > 0 ? `<button class="link" data-cd="${esc(r.cd)}">リセット</button>` : ''}</td></tr>`).join('');
+    <td>${r.done > 0 && !V ? `<button class="link" data-cd="${esc(r.cd)}">リセット</button>` : ''}</td></tr>`).join('');
   $$('#p-detail .link').forEach(x => x.onclick = async () => {
     const r = progRows.find(y => y.bin === b && y.cd === x.dataset.cd);
     if (!confirm(`「${r.name}」の読取数を 0 に戻しますか？`)) return;
@@ -1266,14 +1298,14 @@ function renderEmps() {
   $('#e-sum').innerHTML = loginErr ? `<span class="err">${esc(loginErr)}</span>` : logins ? `ログイン中 <b>${act.filter(e => loginsOf(e).length).length}</b> 人 ／ 有効な社員 ${act.length} 人` : '';
   $('#e-list').innerHTML = '<tr><th>会社名</th><th style="white-space:nowrap">社員ID</th><th>名前</th><th style="white-space:nowrap">権限</th><th>ログイン状況</th><th></th></tr>' + emps.map((e, i) => `
     <tr style="${e.active ? '' : 'opacity:.45'}"><td style="min-width:6em">${esc(e.company)}</td><td>${esc(e.id)}</td><td style="min-width:6em">${esc(e.name)}${e.active ? '' : '（無効）'}</td>
-    <td style="white-space:nowrap">${e.admin ? '管理者' : ''}${e.pin ? ' 🔑' : ''}</td><td>${loginCell(e)}</td>
+    <td style="white-space:nowrap">${e.admin ? '管理者' : e.viewer ? '閲覧のみ' : e.partner ? '協力会社管理者' : ''}${e.pin ? ' 🔑' : ''}</td><td>${loginCell(e)}</td>
     <td style="white-space:nowrap"><button class="link" data-i="${i}" data-a="edit">編集</button>　<button class="link" data-i="${i}" data-a="rev">ログイン解除</button></td></tr>`).join('');
   $$('#e-list .link').forEach(x => x.onclick = () => {
     const e = emps[+x.dataset.i];
     if (x.dataset.a === 'edit') {
       editing = { id: e.id };
       $('#e-title').textContent = '社員の編集'; $('#e-company').value = e.company; $('#e-id').value = e.id; $('#e-name').value = e.name;
-      $('#e-pin').value = e.pin; $('#e-admin').checked = e.admin; $('#e-active').checked = e.active;
+      $('#e-pin').value = e.pin; $('#e-role').value = e.admin ? 'admin' : e.viewer ? 'viewer' : e.partner ? 'partner' : ''; $('#e-active').checked = e.active;
       $('#e-cancel').textContent = '新規に戻す'; window.scrollTo(0, 0);
     } else revokeEmp(e);
   });
@@ -1284,11 +1316,11 @@ async function revokeEmp(e) {
 }
 function clearEmpForm() {
   editing = null; $('#e-title').textContent = '社員の追加'; $('#e-cancel').textContent = 'クリア';
-  ['#e-id', '#e-name', '#e-pin'].forEach(s => $(s).value = ''); $('#e-admin').checked = false; $('#e-active').checked = true; $('#e-err').textContent = '';
+  ['#e-id', '#e-name', '#e-pin'].forEach(s => $(s).value = ''); $('#e-role').value = ''; $('#e-active').checked = true; $('#e-err').textContent = '';
 }
 $('#e-cancel').onclick = clearEmpForm;
 $('#e-save').onclick = async () => {
-  const emp = { company: $('#e-company').value.trim(), id: $('#e-id').value.trim(), name: $('#e-name').value.trim(), pin: $('#e-pin').value.trim(), admin: $('#e-admin').checked, active: $('#e-active').checked };
+  const emp = { company: $('#e-company').value.trim(), id: $('#e-id').value.trim(), name: $('#e-name').value.trim(), pin: $('#e-pin').value.trim(), admin: $('#e-role').value === 'admin', viewer: $('#e-role').value === 'viewer', partner: $('#e-role').value === 'partner', active: $('#e-active').checked };
   $('#e-save').disabled = true; $('#e-err').textContent = '';
   try { emps = await api('saveEmployee', S.token, emp, editing); renderEmps(); loadLogins(); clearEmpForm(); toast('保存しました'); }
   catch (e) { $('#e-err').textContent = errMsg(e); }
