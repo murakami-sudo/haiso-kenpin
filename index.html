@@ -167,6 +167,10 @@
   }
   .fcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
   .fcard .nm { font-weight: 700; }
+  .late-box { border: 2px solid var(--ng); border-radius: 10px; padding: 8px 12px; margin-top: 10px; background: #fff5f5; }
+  .late-box b { color: var(--ng); }
+  .late-i { margin-top: 4px; }
+  .late-t { color: var(--ng); font-size: 12px; font-weight: 700; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -272,7 +276,7 @@
     <div id="t-imp" class="tab">
       <div class="box">
         <b>配送データの取込</b>
-        <div class="muted" style="margin:4px 0 10px">「確定個数」の入った「ルート便○月○日納品.xlsx」を選択してください（複数可・xls/csvも可）。同じ納品日を取り込み直すと、読取済みの進捗は引き継がれます。</div>
+        <div class="muted" style="margin:4px 0 10px">「確定個数」の入った「ルート便○月○日納品.xlsx」を選択してください（複数可・xls/csvも可）。同じ納品日を取り込み直すと、読取済みの進捗は引き継がれます。<br>📦 ヤマトの出荷実績CSV（B2クラウド）もここで取り込めます（自動で見分けます。お届け予定日＝納品日）。</div>
         <label class="drop" id="i-drop">
           <b>ここにファイルをドラッグ＆ドロップ</b>
           またはクリックしてファイルを選択
@@ -290,6 +294,7 @@
         <input type="text" id="p-q" placeholder="🔍 店舗名・店舗番号で検索（一部だけでも可）" autocomplete="off" style="margin-top:10px">
         <div id="p-at" class="muted" style="margin-top:6px"></div>
         <div id="p-found"></div>
+        <div id="p-late"></div>
         <div class="tbl" style="margin-top:10px"><table id="p-sum"></table></div>
         <div class="viewer-only center muted" style="margin-top:16px"><span id="p-user"></span><br><button class="link" id="p-logout">この端末からログアウト</button></div>
       </div>
@@ -395,6 +400,9 @@ const RETRY = {
   scan: { gap: 8000, max: 3 }, // scanId で二重計上を防いでいる
   geocodePending: { gap: 50000, max: 3, limit: 150000 },
   importData: { max: 1, limit: 120000 },
+  importYamato: { max: 1, limit: 120000 },
+  yamatoCheck: { max: 1, limit: 60000 },
+  findYamato: { max: 1, limit: 30000 },
 };
 async function api(fn, ...args) {
   const o = Object.assign({ gap: 0, max: 1, limit: 30000 }, RETRY[fn]);
@@ -541,7 +549,7 @@ $('#h-logout').onclick = async () => {
  */
 const localToday = () => { const t = new Date(); return `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`; };
 function applyBoot(b) {
-  S.user = b.user; S.dates = b.dates; S.settings = b.settings;
+  S.user = b.user; S.dates = b.dates; S.settings = b.settings; S.ydates = b.ydates || [];
   $('#h-user').textContent = `${S.user.company}　${S.user.name}（${S.user.id}）`;
   $('#h-admin').classList.toggle('hidden', !(canAdminView() && S.view === 'home'));
   $('#h-admin').textContent = S.user.admin ? '管理' : '進捗';
@@ -1057,9 +1065,14 @@ document.addEventListener('pointerdown', () => ac(), { once: true });
 /* ======================= 管理 ======================= */
 function openAdmin() {
   show('admin');
-  $('#p-date').innerHTML = S.dates.slice().reverse().map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
-  $('#p-date').value = S.dates.includes(localToday()) ? localToday() : S.date;
+  fillPDate(localToday());
   tab('imp');
+}
+/** 進捗の納品日：ルート便とヤマト便のどちらかがある日。want → 今の配送日 → 先頭 の順で選ぶ */
+function fillPDate(want) {
+  const ds = [...new Set(S.dates.concat(S.ydates || []))].sort().reverse(), sel = $('#p-date');
+  sel.innerHTML = ds.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
+  sel.value = ds.includes(want) ? want : ds.includes(S.date) ? S.date : (ds[0] || '');
 }
 /** 荷主様（閲覧のみ）：進捗タブだけの画面 */
 function openViewer() {
@@ -1102,10 +1115,20 @@ function normDate(s) {
   if (/^\d{5}(\.\d+)?$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 86400000); return d.toISOString().slice(0, 10).replace(/-/g, ''); }
   return s.replace(/\D/g, '');
 }
+/** UTF-8 として正しく読めればUTF-8、だめならShift-JIS */
+function decodeText(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); }
+  catch (e) { return new TextDecoder('shift_jis').decode(buf); }
+}
 async function parseFile(file) {
-  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', codepage: 932 });
+  // CSVは先に文字に直す（ライブラリはCSVのShift-JISを読めず文字化けするため）。
+  // 値は文字のまま読む（日付が 12/8/26 のような別の書式に化けないように）
+  const buf = await file.arrayBuffer(), csv = /\.csv$/i.test(file.name);
+  const wb = csv ? XLSX.read(decodeText(buf), { type: 'string', raw: true }) : XLSX.read(buf, { type: 'array', codepage: 932 });
   const ws = wb.Sheets[wb.SheetNames[0]];
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+  const yh = aoa.findIndex(r => r.some(c => normH(c) === '伝票番号') && r.some(c => normH(c) === 'お客様管理番号'));
+  if (yh >= 0) return parseYamato(aoa, yh);
   const hi = aoa.findIndex(r => r.some(c => normH(c) === '便名') && r.some(c => HMAP[normH(c)] === '得意先CD'));
   if (hi < 0) throw new Error(file.name + '：見出し行（便名・得意先ＣＤ）が見つかりません');
   const map = aoa[hi].map(h => HMAP[normH(h)] || HMAP[String(h).normalize('NFKC').replace(/\s/g, '')] || null);
@@ -1121,6 +1144,80 @@ async function parseFile(file) {
   }
   return rows;
 }
+/** ヤマト（B2クラウド）の出荷実績CSV。1行＝1個。お届け予定日＝納品日、お客様管理番号＝得意先CD */
+function parseYamato(aoa, hi) {
+  const H = aoa[hi].map(normH), col = n => H.indexOf(normH(n));
+  const c = { slip: col('伝票番号'), cd: col('お客様管理番号'), date: col('お届け予定(指定)日'), ship: col('出荷予定日'), time: col('配達時間帯'),
+    name: col('お届け先名'), addr: col('お届け先住所'), addr2: col('お届け先住所(アパートマンション名)'), tel: col('お届け先電話番号') };
+  if (c.date < 0) c.date = H.findIndex(h => h.startsWith('お届け予定'));
+  const g = (r, i) => (i >= 0 && r[i] != null ? String(r[i]).trim() : '');
+  const rows = [];
+  for (let i = hi + 1; i < aoa.length; i++) {
+    const r = aoa[i], slip = g(r, c.slip).replace(/\D/g, '');
+    if (!slip) continue;
+    rows.push({ slip, cd: g(r, c.cd), date: normDate(g(r, c.date) || g(r, c.ship)), ship: normDate(g(r, c.ship)), time: g(r, c.time),
+      name: g(r, c.name), addr: g(r, c.addr) + g(r, c.addr2), tel: g(r, c.tel) });
+  }
+  rows.yamato = true;
+  return rows;
+}
+const YB = 'ヤマト便';
+/** 配達時間帯の表示（B2の4桁コード） */
+function yTime(t) {
+  t = String(t || '').trim();
+  if (t === '0812') return '午前中';
+  const m = t.match(/^(\d{2})(\d{2})$/);
+  return m ? `${+m[1]}-${+m[2]}時` : (t ? t : '指定なし');
+}
+/** ヤマト公式の「荷物お問い合わせ」を新しいタブで開く（1回10個まで。公式ページの入力欄と同じ送り方） */
+function yTrack(slips) {
+  const f = document.createElement('form');
+  f.method = 'post'; f.action = 'https://toi.kuronekoyamato.co.jp/cgi-bin/tneko'; f.target = '_blank'; f.style.display = 'none';
+  slips.slice(0, 10).map((s, i) => ['number' + String(i + 1).padStart(2, '0'), s]).concat([['category', '0']]).forEach(([n, v]) => {
+    const x = document.createElement('input'); x.type = 'hidden'; x.name = n; x.value = v; f.appendChild(x);
+  });
+  document.body.appendChild(f); f.submit(); f.remove();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ytrack]');
+  if (b) { e.preventDefault(); yTrack(b.dataset.ytrack.split(',')); }
+});
+/** ヤマト便を店舗ごとにまとめる */
+function yStores(ys) {
+  const m = new Map(), d = $('#p-date').value;
+  ys.forEach(y => {
+    let s = m.get(y.cd);
+    if (!s) m.set(y.cd, s = { cd: y.cd, name: y.name, addr: y.addr, slips: [], times: [], items: [] });
+    s.slips.push(y.slip);
+    s.items.push({ slip: y.slip, time: y.time, st: y.st || '', comp: y.comp || '', chk: y.chk || '', done: /完了/.test(y.st || ''), due: pastEnd(d, yEnd(y.time)) });
+    if (!s.times.includes(y.time)) s.times.push(y.time);
+  });
+  return [...m.values()].map(s => {
+    s.done = s.items.every(x => x.done);
+    s.late = s.items.some(x => x.due && !x.done);
+    s.checked = s.items.every(x => x.done || x.chk);
+    s.comp = s.done ? s.items.map(x => x.comp).sort().pop() : '';
+    return s;
+  }).sort((a, b) => (Number(a.cd) || 0) - (Number(b.cd) || 0));
+}
+/** 店舗のヤマト便の状況（文字） */
+function yStat(s) {
+  if (s.done) return `配達完了 ${s.comp}`;
+  const fin = s.items.filter(x => x.done).length, other = s.items.filter(x => !x.done && x.st).map(x => x.st);
+  const st = [...new Set(other)].join('・');
+  return (fin ? `${fin}/${s.items.length}個 完了・` : '') + (st || (s.checked ? '状況を確認できません' : '未確認'));
+}
+function yBadge(s) {
+  const [t, c] = s.done ? ['✅ ' + yStat(s), 'var(--ok)'] : s.late ? ['⚠ 時間を過ぎて未配達（' + yStat(s) + '）', 'var(--ng)'] : [yStat(s) === '未確認' ? 'お届け時間前' : '🚚 ' + yStat(s), 'var(--sub)'];
+  return `<div style="font-weight:700;color:${c};margin-bottom:2px">${esc(t)}</div>`;
+}
+/** 配達状況ボタン（10個ずつ）＋伝票番号 */
+const ySlips = s => {
+  const g = [];
+  for (let i = 0; i < s.slips.length; i += 10) g.push(s.slips.slice(i, i + 10));
+  return g.map((x, i) => `<button class="btn sub" style="padding:4px 10px;font-size:13px;margin:2px 4px 2px 0" data-ytrack="${esc(x.join(','))}">🔎 配達状況を見る${g.length > 1 ? `（${i * 10 + 1}〜${i * 10 + x.length}個目）` : ''}</button>`).join('') +
+    `<div class="muted" style="font-size:12px">伝票番号：${s.slips.map(esc).join('　')}</div>`;
+};
 $('#i-file').onchange = e => handleFiles(e.target.files);
 const drop = $('#i-drop');
 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -1135,6 +1232,13 @@ async function handleFiles(fileList) {
   for (const f of files) {
     try {
       const rows = await parseFile(f);
+      if (rows.yamato) {
+        parsed.push({ name: f.name, rows, yamato: true });
+        const by = {};
+        rows.forEach(r => { const o = by[r.date] = by[r.date] || { n: 0, cd: new Set() }; o.n++; o.cd.add(r.cd); });
+        html.push(`<div>📦 <b>${esc(f.name)}</b>（ヤマトの出荷実績）<br><span class="muted">${Object.keys(by).sort().map(d => `お届け ${fmtDate(d)}：${by[d].cd.size} 店舗・${by[d].n} 個`).join('<br>')}</span></div>`);
+        continue;
+      }
       const dates = [...new Set(rows.map(r => r['納品日']))].sort();
       const bins = new Set(rows.map(r => r['便名']));
       const pk = rows.reduce((a, r) => a + (parseInt(r['口数'], 10) > 0 ? parseInt(r['口数'], 10) : 1), 0);
@@ -1148,8 +1252,18 @@ async function handleFiles(fileList) {
 };
 $('#i-run').onclick = async () => {
   $('#i-run').disabled = true; const out = [];
+  const onlyYamato = parsed.every(p => p.yamato);
   for (const p of parsed) {
     $('#i-result').innerHTML = `<span class="muted">${esc(p.name)} を取込中…</span>`;
+    if (p.yamato) {
+      try {
+        const r = await api('importYamato', S.token, p.name, p.rows);
+        r.results.forEach(x => out.push(`✅ ヤマト便 お届け ${fmtDate(x.date)}：${x.stores} 店舗・${x.count} 個（追加 ${x.add}／更新 ${x.upd}）`));
+        if (r.skipped) out.push(`⚠ ${esc(p.name)}：伝票番号・お届け予定日が無い ${r.skipped} 行をスキップ`);
+        S.ydates = r.ydates;
+      } catch (e) { out.push(`<span class="err">❌ ${esc(p.name)}：${esc(/不明な処理/.test(errMsg(e)) ? 'コード.gs の更新（新バージョンのデプロイ）が必要です' : errMsg(e))}</span>`); }
+      continue;
+    }
     try {
       const r = await api('importData', S.token, p.name, p.rows);
       r.results.forEach(x => out.push(`✅ ${fmtDate(x.date)}：${x.count} 件（追加 ${x.add}／更新 ${x.upd}／削除 ${x.del}${x.kept ? '／読取済のため残した ' + x.kept : ''}）`));
@@ -1159,6 +1273,7 @@ $('#i-run').onclick = async () => {
   }
   $('#i-result').innerHTML = out.join('<br>');
   parsed = []; $('#i-file').value = '';
+  if (onlyYamato) { fillPDate($('#p-date').value); return; } // ヤマトだけなら配送の画面・店舗の位置は触らない
   // 新しい店舗の位置（緯度・経度）を続けて取得
   const geoLine = document.createElement('div'); geoLine.className = 'muted'; $('#i-result').appendChild(geoLine);
   try {
@@ -1168,30 +1283,97 @@ $('#i-run').onclick = async () => {
   const t = new Date();
   if (!S.date || !S.dates.includes(S.date)) pickDate(`${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`);
   renderDates(); S.rows = []; loadDay();
-  $('#p-date').innerHTML = S.dates.slice().reverse().map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
-  $('#p-date').value = S.date;
+  fillPDate(S.date);
 };
 
 /* ---- 進捗 ---- */
-let progRows = [];
+let progRows = [], progYam = [], progYamRaw = [];
 async function loadProg() {
-  const seq = ++progSeq; progRows = []; progAt = 0; renderFind();
+  const seq = ++progSeq; progRows = []; progYam = []; progYamRaw = []; progAt = 0; renderFind(); $('#p-late').innerHTML = '';
   const d = $('#p-date').value; if (!d) { $('#p-sum').innerHTML = '<tr><td class="muted">データがありません</td></tr>'; return; }
   $('#p-sum').innerHTML = '<tr><td class="muted">読み込み中…</td></tr>'; $('#p-detail-box').classList.add('hidden');
   try {
-    const rows = (await api('getDay', S.token, d)).rows;
+    const res = await api('getDay', S.token, d);
     if (seq !== progSeq) return; // 読み込み中に納品日が変わった
-    progRows = rows; progAt = Date.now(); renderFind();
+    progRows = res.rows; progYamRaw = res.yamato || []; progYam = yStores(progYamRaw); progAt = Date.now(); renderFind();
   } catch (e) { if (seq !== progSeq) return; $('#p-found').innerHTML = ''; $('#p-sum').innerHTML = `<tr><td class="err">${esc(errMsg(e))}</td></tr>`; return; }
-  const bins = binsOf(progRows);
-  $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
-    const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length;
-    const pk = rs.reduce((a, r) => a + r.need, 0), pd = rs.reduce((a, r) => a + Math.min(r.done, r.need), 0);
-    return `<tr><td><button class="link" data-b="${esc(b)}">${esc(b)}</button></td><td class="num">${sd}/${rs.length}</td><td class="num">${pd}/${pk}</td><td class="num">${Math.round(pk ? pd / pk * 100 : 0)}%</td></tr>`;
-  }).join('');
-  $$('#p-sum .link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
+  renderSum();
+  if (progYam.some(s => s.late)) yCheckLoop(seq, d); // 時間を過ぎて未完了のヤマト便だけ、配達状況を調べる
 }
-$('#p-load').onclick = loadProg;
+function renderSum() {
+  const bins = binsOf(progRows);
+  const yDone = progYam.reduce((a, s) => a + s.items.filter(x => x.done).length, 0), yAll = progYam.reduce((a, s) => a + s.items.length, 0);
+  $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
+    const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length, lt = rs.filter(rLate).length;
+    const pk = rs.reduce((a, r) => a + r.need, 0), pd = rs.reduce((a, r) => a + Math.min(r.done, r.need), 0);
+    return `<tr><td><button class="link" data-b="${esc(b)}">${esc(b)}</button>${lt ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${lt}店舗</div>` : ''}</td><td class="num">${sd}/${rs.length}</td><td class="num">${pd}/${pk}</td><td class="num">${Math.round(pk ? pd / pk * 100 : 0)}%</td></tr>`;
+  }).join('') + (progYam.length ? `<tr class="yrow"><td><button class="link" data-b="${YB}">📦 ${YB}</button>${progYam.some(s => s.late) ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${progYam.filter(s => s.late).length}店舗</div>` : ''}</td><td class="num">${progYam.filter(s => s.done).length}/${progYam.length}</td><td class="num">${yDone}/${yAll}</td><td class="num">${yDone ? Math.round(yDone / yAll * 100) + '%' : '<span class="muted" style="font-size:12px">時間が来たら確認</span>'}</td></tr>` : '');
+  if (!progRows.length && !progYam.length) $('#p-sum').innerHTML = '<tr><td class="muted">この日の配送データはありません</td></tr>';
+  $$('#p-sum .link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
+  renderLate();
+}
+/* ---- 時間を過ぎて未配達 ---- */
+const nowYmdH = () => { const t = new Date(); return [localToday(), t.getHours()]; };
+/** 枠の終わりの時刻を過ぎているか（date の end 時） */
+function pastEnd(date, end) { const [d, h] = nowYmdH(); return d > date || (d === date && h >= end); }
+const yEnd = t => { const m = String(t || '').match(/^\d{2}(\d{2})$/); return m ? +m[1] : 21; };
+/** ルート便：AM は 12 時、PM は 18 時を過ぎても完了していない店舗 */
+const R_END = { AM: 12, PM: 18 };
+function rLate(r) {
+  const e = R_END[String(r.ampm || '').toUpperCase().replace(/午前/, 'AM').replace(/午後/, 'PM')];
+  return !!e && r.state !== '完了' && pastEnd($('#p-date').value, e);
+}
+function renderLate() {
+  const rl = progRows.filter(rLate), yl = progYam.filter(s => s.late);
+  if (!rl.length && !yl.length) { $('#p-late').innerHTML = ''; return; }
+  $('#p-late').innerHTML = `<div class="late-box"><b>⚠ 時間を過ぎて、まだ配達完了になっていない店舗（${rl.length + yl.length}）</b>` +
+    rl.map(r => `<div class="late-i">🚚 ${esc(r.name)}　<span class="muted">${esc(r.cd)}・${esc(r.bin)}・${esc(r.ampm)}指定・${r.done}/${r.need}口</span></div>`).join('') +
+    yl.map(s => `<div class="late-i">📦 ${esc(s.name)}　<span class="muted">${esc(s.cd)}・ヤマト・${esc(s.times.map(yTime).join('・'))}・${esc(yStat(s))}</span></div>`).join('') +
+    (yl.some(s => !s.checked) ? '<div class="muted" style="font-size:12px">ヤマト便は配達状況を確認中です…</div>' : '') + '</div>';
+}
+/** ヤマト便の配達状況を調べる（未完了の分を少しずつ。止まっても画面はそのまま使える） */
+let yBusy = false;
+async function yCheckLoop(seq, d) {
+  if (yBusy) return; yBusy = true;
+  try {
+    for (let i = 0; i < 20; i++) {
+      let r;
+      try { r = await api('yamatoCheck', S.token, d, null); } catch (e) { break; }
+      if (seq !== progSeq) return;
+      yMerge(r.res);
+      if (!r.left || !Object.keys(r.res).length) break;
+    }
+  } finally { yBusy = false; }
+  if (seq === progSeq) { progYam.forEach(s => s.items.forEach(x => { if (!x.chk) x.chk = 'x'; })); yRefresh(); }
+}
+/** 見ている店舗の伝票だけ調べる（検索結果など） */
+const yAsked = {};
+async function yCheckSlips(slips) {
+  const now = Date.now(), d = $('#p-date').value, seq = progSeq;
+  const want = slips.filter(s => { const x = progYamRaw.find(y => y.slip === s); return x && !/完了/.test(x.st) && !(yAsked[s] > now - 600000); });
+  if (!want.length) return;
+  want.forEach(s => { yAsked[s] = now; });
+  try { const r = await api('yamatoCheck', S.token, d, want.slice(0, 40)); if (seq === progSeq) yMerge(r.res); } catch (e) {}
+}
+function yMerge(res) {
+  let n = 0;
+  Object.keys(res || {}).forEach(k => { const x = progYamRaw.find(y => y.slip === k); if (x) { x.st = res[k].st; x.comp = res[k].comp; x.chk = 'now'; n++; } });
+  if (n) yRefresh();
+}
+function yRefresh() {
+  progYam = yStores(progYamRaw); renderSum();
+  if (!$('#p-detail-box').classList.contains('hidden') && $('#p-detail-title').textContent.startsWith('📦')) yamatoDetail(true);
+  renderFind(true);
+}
+/** ヤマト便の店舗一覧（時間を過ぎて未配達 → 未完了 → 完了 の順） */
+function yamatoDetail(quiet) {
+  $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = `📦 ${YB}（${progYam.length} 店舗・${progYam.reduce((a, s) => a + s.slips.length, 0)} 個）`;
+  const g = s => (s.late ? 0 : s.done ? 2 : 1);
+  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">個数</th><th>お届け時間</th><th>配達状況</th></tr>' + progYam.slice().sort((a, b) => g(a) - g(b)).map(s => `
+    <tr><td>${esc(s.name)}<div class="muted">${esc(s.cd)}</div></td><td class="num">${s.items.filter(x => x.done).length}/${s.slips.length}</td>
+    <td>${esc(s.times.map(yTime).join('・'))}</td><td style="font-size:12px">${yBadge(s)}${ySlips(s)}</td></tr>`).join('');
+  if (!quiet) $('#p-detail-box').scrollIntoView({ behavior: 'smooth' });
+}$('#p-load').onclick = loadProg;
 $('#p-date').onchange = loadProg;
 /** 進捗のコース内の並び：完了（完了時刻の早い順＝回った順）→ 途中（読み始めの早い順）→ 未（店番順） */
 function progOrder(a, b) {
@@ -1199,11 +1381,12 @@ function progOrder(a, b) {
   return g(a) - g(b) || (g(a) < 2 ? (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0) : 0) || (Number(a.cd) || 0) - (Number(b.cd) || 0);
 }
 function progDetail(b) {
+  if (b === YB) return yamatoDetail();
   const V = !(S.user && S.user.admin); // 管理者以外（荷主様・協力会社管理者）は、リセットだけ出さない
   $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = b;
   $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th>読んだ場所</th><th></th></tr>' + progRows.filter(r => r.bin === b).sort(progOrder).map(r => `
     <tr><td>${esc(r.name)}<div class="muted">${esc(r.cd)}　${esc(r.staff)}　${esc(r.comp || r.first)}${r.lat == null ? '　（店舗位置なし）' : ''}</div></td>
-    <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}</td>
+    <td class="num">${r.done}/${r.need}</td><td>${esc(r.state)}${rLate(r) ? `<div class="late-t">⚠ ${esc(r.ampm)}指定の時間を過ぎています</div>` : ''}${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}</td>
     <td data-dist="${esc(r.cd)}" class="muted">読み込み中…</td>
     <td>${r.done > 0 && !V ? `<button class="link" data-cd="${esc(r.cd)}">リセット</button>` : ''}</td></tr>`).join('');
   $$('#p-detail .link').forEach(x => x.onclick = async () => {
@@ -1245,24 +1428,37 @@ function distCell(o, row) {
 let progSeq = 0, progAt = 0;
 const kana = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const findKey = s => kana(s).replace(/[\s・･]/g, '');
-function findStores(q) {
+/** list = 進捗の行 または ヤマト便の店舗。12桁の伝票番号でも探せる */
+function findStores(q, list) {
   const words = kana(q).split(/\s+/).map(findKey).filter(Boolean);
   if (!words.length) return [];
   const one = words.length === 1 && /^\d+$/.test(words[0]) ? z(words[0]) : '';
-  const hit = progRows.filter(r => words.every(w => /^\d+$/.test(w)
-    ? r.cd.startsWith(z(w)) || findKey(r.name).includes(w)
+  const hit = (list || progRows).filter(r => words.every(w => /^\d+$/.test(w)
+    ? r.cd.startsWith(z(w)) || findKey(r.name).includes(w) || (w.length >= 8 && (r.slips || []).some(s => s.includes(w)))
     : findKey(r.name).includes(w) || findKey(r.addr).includes(w)));
   return one ? hit.filter(r => r.cd === one).concat(hit.filter(r => r.cd !== one)) : hit; // 店舗番号がぴったり合うものを先頭に
 }
-function renderFind() {
+function renderFind(quiet) {
   const q = $('#p-q').value.trim(), out = $('#p-found');
   $('#p-at').textContent = progAt ? `${new Date(progAt).toTimeString().slice(0, 5)} 時点の情報` : '';
   if (!q) { out.innerHTML = ''; return; }
   if (!progAt) { out.innerHTML = '<div class="muted" style="margin-top:10px">最新の情報を読み込み中…</div>'; return; }
-  const hit = findStores(q);
-  if (!hit.length) { out.innerHTML = `<div class="muted" style="margin-top:10px">${esc(fmtDate($('#p-date').value))} の配送に該当する店舗がありません</div>`; return; }
+  const hit = findStores(q), yhit = findStores(q, progYam), n = hit.length + yhit.length;
+  if (!n) {
+    out.innerHTML = `<div class="muted" style="margin-top:10px">${esc(fmtDate($('#p-date').value))} の配送に該当する店舗がありません</div>`;
+    const dg = q.normalize('NFKC').replace(/[\s-]/g, '');
+    if (/^\d{10,12}$/.test(dg) && !quiet) findOtherDay(dg, q); // 伝票番号なら、ほかの納品日も探す
+    return;
+  }
   const tm = s => String(s || '').slice(5, 16);
-  out.innerHTML = `<div class="muted" style="margin-top:10px">${hit.length} 件${hit.length > 30 ? '（先頭の30件を表示。文字を足して絞り込んでください）' : ''}</div>` + hit.slice(0, 30).map(r => {
+  const ycards = yhit.slice(0, Math.max(0, 30 - hit.length)).map(s => `<div class="fcard">
+      <div class="nm">${esc(s.name)}　<span class="muted">${esc(s.cd)}</span></div>
+      <div class="muted">${esc(s.addr)}</div>
+      <div style="margin:6px 0;font-size:18px;font-weight:700;color:#b8860b">📦 ヤマト便　${s.slips.length} 個　${esc(s.times.map(yTime).join('・'))}</div>
+      ${yBadge(s)}
+      <div style="font-size:13px">${ySlips(s)}</div>
+    </div>`).join('');
+  out.innerHTML = `<div class="muted" style="margin-top:10px">${n} 件${n > 30 ? '（先頭の30件を表示。文字を足して絞り込んでください）' : ''}</div>` + hit.slice(0, 30).map(r => {
     const rs = progRows.filter(x => x.bin === r.bin), fin = rs.filter(x => x.state === '完了');
     const lastOne = fin.filter(x => x.comp).sort((a, b) => (a.comp < b.comp ? 1 : -1))[0];
     const st = r.state === '完了' ? ['✅ 完了', 'var(--ok)', tm(r.comp)] : r.state === '途中' ? ['🚚 途中', 'var(--part)', tm(r.first) + '〜'] : ['⏳ 未', 'var(--sub)', ''];
@@ -1270,14 +1466,33 @@ function renderFind() {
       <div class="nm">${esc(r.name)}　<span class="muted">${esc(r.cd)}${r.ampm ? '　' + esc(r.ampm) : ''}</span></div>
       <div class="muted">${esc(r.addr)}</div>
       <div style="margin:6px 0;font-size:18px;font-weight:700;color:${st[1]}">${st[0]}　${r.done} / ${r.need} 口　${esc(st[2])}</div>
+      ${rLate(r) ? `<div style="color:var(--ng);font-weight:700">⚠ ${esc(r.ampm)}指定の時間を過ぎて未配達</div>` : ''}
       ${r.locWarn ? `<div style="color:var(--part);font-weight:700">⚠ 場所注意 ${r.locWarn}件</div>` : ''}
       <div>コース：<button class="link" data-b="${esc(r.bin)}">${esc(r.bin)}</button>${r.staff ? `　担当：${esc(r.staff)}` : ''}</div>
       <div class="muted">このコースは ${rs.length} 店舗中 ${fin.length} 店舗完了${lastOne ? `（最後の完了 ${esc(tm(lastOne.comp))} ${esc(lastOne.name)}）` : ''}</div>
     </div>`;
-  }).join('');
+  }).join('') + ycards;
+  if (!quiet && yhit.length) yCheckSlips(yhit.slice(0, 10).flatMap(s => s.slips)); // 見ている店舗のヤマト便だけ配達状況を調べる
   out.querySelectorAll('.link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
 }
-$('#p-q').oninput = renderFind;
+$('#p-q').oninput = () => renderFind();
+/** 伝票番号がこの日に無いとき、ほかの納品日から探して「その日を表示」ボタンを出す */
+let otherSeq = 0;
+async function findOtherDay(slip, q) {
+  const seq = ++otherSeq;
+  await new Promise(r => setTimeout(r, 600)); // 打ち終わるのを待つ
+  if (seq !== otherSeq || $('#p-q').value.trim() !== q) return;
+  const box = document.createElement('div'); box.className = 'muted'; box.textContent = 'ほかの納品日を探しています…'; $('#p-found').appendChild(box);
+  let f = null;
+  try { f = await api('findYamato', S.token, slip); } catch (e) { box.textContent = ''; return; }
+  if (seq !== otherSeq || $('#p-q').value.trim() !== q) return;
+  if (!f) { box.textContent = 'ほかの納品日のヤマト便にもありません'; return; }
+  box.innerHTML = `<div class="fcard">📦 伝票 ${esc(f.slip)} は <b>${esc(fmtDate(f.date))}</b> 納品の「${esc(f.name)}」（${esc(f.cd)}）です<br><button class="btn sub" style="margin-top:6px">${esc(fmtDate(f.date))} を表示</button></div>`;
+  box.querySelector('button').onclick = () => {
+    if (!(S.ydates || []).includes(f.date)) S.ydates = (S.ydates || []).concat(f.date);
+    fillPDate(f.date); $('#p-q').value = f.slip; loadProg();
+  };
+}
 $('#p-q').onfocus = () => { if (progAt && Date.now() - progAt > 60000) loadProg(); }; // 1分以上前の情報なら取り直す
 
 /* ---- 社員 ---- */
