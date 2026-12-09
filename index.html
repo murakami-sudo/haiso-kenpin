@@ -1322,7 +1322,10 @@ async function loadImpHist() {
   if (seq !== histSeq) return;
   const tm = s => String(s || '').slice(5, 16);
   const bad = r.auto.filter(a => a.result === 'エラー');
-  $('#i-cw').innerHTML = (r.cw.on ? '🤖 チャットワーク自動取込：<b style="color:var(--ok)">動いています</b>（10分ごと）' : '🤖 チャットワーク自動取込：<b>未設定</b>') +
+  const L = r.cw.last; // 最後に自動で確認した結果（コード.gs が新しい場合だけ）
+  $('#i-cw').innerHTML = (!r.cw.on ? '🤖 チャットワーク自動取込：<b>未設定</b>'
+    : L && L.err ? `🤖 チャットワーク自動取込：<b style="color:var(--ng)">チャットワークにつながりません</b>（${esc(tm(L.at))} の確認）<div class="err">⚠ ${esc(L.err)}</div>`
+    : '🤖 チャットワーク自動取込：<b style="color:var(--ok)">動いています</b>（10分ごと）' + (L ? `　最後の確認 ${esc(tm(L.at))}（ルームのファイル ${L.all}件・新しいファイル ${L.new}件）` : '')) +
     (r.auto[0] ? `　最後に見つけたファイル ${esc(tm(r.auto[0].at))} ${esc(r.auto[0].file)}（${esc(r.auto[0].result)}）` : '') +
     bad.slice(0, 3).map(a => `<div class="err">⚠ 自動取込できなかったファイル：${esc(a.file)}（${esc(tm(a.up))} アップ）${esc(a.note)}</div>`).join('');
   if (!r.hist.length) { $('#i-hist').innerHTML = '<tr><td class="muted">まだ取込の記録がありません</td></tr>'; return; }
