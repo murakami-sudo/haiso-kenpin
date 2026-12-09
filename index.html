@@ -1473,6 +1473,21 @@ function distCell(o, row) {
     (far.acc > 100 ? `<div class="muted">誤差 ±${fmtDist(far.acc)}</div>` : '');
   if (lost) s += `<div style="color:var(--part);font-weight:700">${row && row.lat == null ? '店舗の位置が未登録' : '距離不明'}${o.on.length > 1 ? `（${lost}回）` : ''}</div>`;
   if (o.ng) s += `<div class="muted">離れていて止めた ${o.ng}回（${fmtDist(o.ngMax)}）</div>`;
+  // 読んだ場所のすぐ近くにある別の納品先（下ろし間違い・店舗の位置ずれの手がかり）
+  (o.near || []).forEach(x => {
+    s += `<div style="margin-top:3px;font-size:12px;color:var(--ink)">📍 読んだ場所の近く：<b>${esc(x.name)}</b>（${esc(x.cd)}・${fmtDist(x.d)}）` +
+      `${x.bin ? `<span class="muted">　この日の${esc(x.bin)}の納品先</span>` : ''}</div>`;
+  });
+  // 離れて読んだ前後に、同じドライバーが読んだ別の店舗（同じ場所なら、そこで一緒に下ろした可能性）
+  (o.seq || []).forEach(x => {
+    const same = x.dd != null && x.dd <= 150;
+    s += `<div style="margin-top:3px;font-size:12px">🕘 ${x.w === '前' ? '直前' : '直後'}（${esc(x.t)}・${x.gap}分${x.w === '前' ? '前' : '後'}）に <b>${esc(x.name)}</b>（${esc(x.cd)}）を読んだ` +
+      (x.dd == null ? '' : same ? `<span style="color:var(--ng);font-weight:700">　ほぼ同じ場所（${fmtDist(x.dd)}）</span>` : `<span class="muted">　${fmtDist(x.dd)}離れた場所</span>`) + '</div>';
+  });
+  // 選んだ店舗と違う店舗の荷物（ラベル）を読んだ記録
+  (o.wrong || []).forEach(x => {
+    s += `<div style="margin-top:3px;font-size:12px;color:var(--ng)">📦 違う荷物を読んだ：<b>${esc(x.name)}</b>${x.cd ? `（${esc(x.cd)}）` : ''} ${x.n}回</div>`;
+  });
   return s || '-';
 }
 
