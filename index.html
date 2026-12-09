@@ -1388,7 +1388,8 @@ function rLate(r) {
   return !!e && r.state !== '完了' && pastEnd($('#p-date').value, e);
 }
 function renderLate() {
-  const rl = pMode === 'route' ? progRows.filter(rLate) : [], yl = pMode === 'yamato' ? progYam.filter(s => s.late) : [];
+  // ルート便は、下のコース一覧の「⚠ 時間を過ぎて未配達 ○店舗」で分かるので、店舗の一覧は出さない（多すぎて見づらいため）
+  const rl = [], yl = pMode === 'yamato' ? progYam.filter(s => s.late) : [];
   if (!rl.length && !yl.length) { $('#p-late').innerHTML = ''; return; }
   $('#p-late').innerHTML = `<div class="late-box"><b>⚠ 時間を過ぎて、まだ配達完了になっていない店舗（${rl.length + yl.length}）</b>` +
     rl.map(r => `<div class="late-i">🚚 ${esc(r.name)}　<span class="muted">${esc(r.cd)}・${esc(r.bin)}・${esc(r.ampm)}指定・${r.done}/${r.need}口</span></div>`).join('') +
