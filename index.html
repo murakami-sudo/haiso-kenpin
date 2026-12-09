@@ -1211,10 +1211,11 @@ function yStat(s) {
   if (s.done) return `配達完了 ${s.comp}`;
   const fin = s.items.filter(x => x.done).length, other = s.items.filter(x => !x.done && x.st).map(x => x.st);
   const st = [...new Set(other)].join('・');
-  return (fin ? `${fin}/${s.items.length}個 完了・` : '') + (st || (s.checked ? '状況を確認できません' : '未確認'));
+  return (fin ? `${fin}/${s.items.length}個 完了・` : '') + (st || (s.checked ? '状況を確認できません' : yChecking === progSeq ? '確認中…' : '未確認'));
 }
 function yBadge(s) {
-  const [t, c] = s.done ? ['✅ ' + yStat(s), 'var(--ok)'] : s.late ? ['⚠ 時間を過ぎて未配達（' + yStat(s) + '）', 'var(--ng)'] : [yStat(s) === '未確認' ? 'お届け時間前' : '🚚 ' + yStat(s), 'var(--sub)'];
+  const before = !s.late && !s.items.some(x => x.st), end = Math.min(...s.items.map(x => yEnd(x.time)));
+  const [t, c] = s.done ? ['✅ ' + yStat(s), 'var(--ok)'] : s.late ? (/確認中/.test(yStat(s)) ? ['⏳ 時間を過ぎています（配達状況を確認中…）', 'var(--part)'] : ['⚠ 時間を過ぎて未配達（' + yStat(s) + '）', 'var(--ng)']) : [before ? `🕘 ${end}時を過ぎたら自動で確認します` : '🚚 ' + yStat(s), 'var(--sub)'];
   return `<div style="font-weight:700;color:${c};margin-bottom:2px">${esc(t)}</div>`;
 }
 /** 配達状況ボタン（10個ずつ）＋伝票番号 */
@@ -1349,23 +1350,23 @@ function renderLate() {
   $('#p-late').innerHTML = `<div class="late-box"><b>⚠ 時間を過ぎて、まだ配達完了になっていない店舗（${rl.length + yl.length}）</b>` +
     rl.map(r => `<div class="late-i">🚚 ${esc(r.name)}　<span class="muted">${esc(r.cd)}・${esc(r.bin)}・${esc(r.ampm)}指定・${r.done}/${r.need}口</span></div>`).join('') +
     yl.map(s => `<div class="late-i">📦 ${esc(s.name)}　<span class="muted">${esc(s.cd)}・${esc(s.times.map(yTime).join('・'))}・${esc(yStat(s))}</span></div>`).join('') +
-    (yl.some(s => !s.checked) ? '<div class="muted" style="font-size:12px">配達状況を確認中です…</div>' : '') + '</div>';
-}/** ヤマト便の配達状況を調べる（未完了の分を少しずつ。止まっても画面はそのまま使える） */
-let yBusy = false;
+    (yChecking === progSeq ? `<div class="muted" style="font-size:12px">ヤマトの配達状況を確認中です…（${progYamRaw.filter(x => x.chk || /完了/.test(x.st)).length}/${progYamRaw.length}個 確認済み）</div>` : '') + '</div>';
+}/** ヤマト便の配達状況を調べる（未完了の分を少しずつ。止まっても画面はそのまま使える）
+ *  画面を読み直したら、前の確認はやめて新しく始める */
+let yChecking = 0;
 async function yCheckLoop(seq, d) {
-  if (yBusy) return; yBusy = true;
+  yChecking = seq; renderSum();
   try {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 30; i++) {
       let r;
       try { r = await api('yamatoCheck', S.token, d, null); } catch (e) { break; }
       if (seq !== progSeq) return;
       yMerge(r.res);
       if (!r.left || !Object.keys(r.res).length) break;
     }
-  } finally { yBusy = false; }
-  if (seq === progSeq) { progYam.forEach(s => s.items.forEach(x => { if (!x.chk) x.chk = 'x'; })); yRefresh(); }
-}
-/** 見ている店舗の伝票だけ調べる（検索結果など） */
+  } finally { if (yChecking === seq) yChecking = 0; }
+  if (seq === progSeq) { progYamRaw.forEach(x => { if (!x.chk) x.chk = 'x'; }); yRefresh(); }
+}/** 見ている店舗の伝票だけ調べる（検索結果など） */
 const yAsked = {};
 async function yCheckSlips(slips) {
   const now = Date.now(), d = $('#p-date').value, seq = progSeq;
