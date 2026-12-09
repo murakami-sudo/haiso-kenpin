@@ -170,6 +170,10 @@
   .late-box { border: 2px solid var(--ng); border-radius: 10px; padding: 8px 12px; margin-top: 10px; background: #fff5f5; }
   .late-box b { color: var(--ng); }
   .late-i { margin-top: 4px; }
+  .seg { display: flex; gap: 6px; margin-top: 10px; }
+  .seg button { flex: 1; padding: 10px 6px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .seg button.on { border-color: var(--pri); background: #eef4ff; color: var(--pri); }
+  .late-n { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--ng); color: #fff; font-size: 12px; }
   .late-t { color: var(--ng); font-size: 12px; font-weight: 700; }
   .hidden { display: none !important; }
 </style>
@@ -291,10 +295,12 @@
     <div id="t-prog" class="tab hidden">
       <div class="box">
         <div class="row"><select id="p-date" autocomplete="off"></select><button class="btn sub" id="p-load" style="flex:0 0 auto">最新にする</button></div>
+        <div class="seg hidden" id="p-mode"><button data-m="route" class="on">🚚 ルート便</button><button data-m="yamato">📦 ヤマト便</button></div>
         <input type="text" id="p-q" placeholder="🔍 店舗名・店舗番号で検索（一部だけでも可）" autocomplete="off" style="margin-top:10px">
         <div id="p-at" class="muted" style="margin-top:6px"></div>
         <div id="p-found"></div>
         <div id="p-late"></div>
+
         <div class="tbl" style="margin-top:10px"><table id="p-sum"></table></div>
         <div class="viewer-only center muted" style="margin-top:16px"><span id="p-user"></span><br><button class="link" id="p-logout">この端末からログアウト</button></div>
       </div>
@@ -1300,19 +1306,33 @@ async function loadProg() {
   renderSum();
   if (progYam.some(s => s.late)) yCheckLoop(seq, d); // 時間を過ぎて未完了のヤマト便だけ、配達状況を調べる
 }
+/* 進捗は「🚚 ルート便」「📦 ヤマト便」を切り替えて見る（混ざると見づらいため） */
+let pMode = 'route';
+function setMode(m) {
+  pMode = m; $('#p-detail-box').classList.add('hidden'); renderSum(); renderFind();
+}
+$$('#p-mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 function renderSum() {
+  if (pMode === 'yamato' && !progYam.length && progRows.length) pMode = 'route';
+  if (pMode === 'route' && !progRows.length && progYam.length) pMode = 'yamato';
+  const rl = progRows.filter(rLate).length, yl = progYam.filter(s => s.late).length;
+  $('#p-mode').classList.toggle('hidden', !progYam.length);
+  $$('#p-mode button').forEach(b => {
+    b.classList.toggle('on', b.dataset.m === pMode);
+    const n = b.dataset.m === 'route' ? [`🚚 ルート便`, progRows.length, rl] : [`📦 ヤマト便`, progYam.length, yl];
+    b.innerHTML = `${n[0]}<span class="muted" style="font-size:12px">　${n[1]}店舗</span>${n[2] ? `<span class="late-n">⚠${n[2]}</span>` : ''}`;
+  });
+  if (pMode === 'yamato') { yamatoTable(); renderLate(); return; }
   const bins = binsOf(progRows);
-  const yDone = progYam.reduce((a, s) => a + s.items.filter(x => x.done).length, 0), yAll = progYam.reduce((a, s) => a + s.items.length, 0);
   $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
     const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length, lt = rs.filter(rLate).length;
     const pk = rs.reduce((a, r) => a + r.need, 0), pd = rs.reduce((a, r) => a + Math.min(r.done, r.need), 0);
     return `<tr><td><button class="link" data-b="${esc(b)}">${esc(b)}</button>${lt ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${lt}店舗</div>` : ''}</td><td class="num">${sd}/${rs.length}</td><td class="num">${pd}/${pk}</td><td class="num">${Math.round(pk ? pd / pk * 100 : 0)}%</td></tr>`;
-  }).join('') + (progYam.length ? `<tr class="yrow"><td><button class="link" data-b="${YB}">📦 ${YB}</button>${progYam.some(s => s.late) ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${progYam.filter(s => s.late).length}店舗</div>` : ''}</td><td class="num">${progYam.filter(s => s.done).length}/${progYam.length}</td><td class="num">${yDone}/${yAll}</td><td class="num">${yDone ? Math.round(yDone / yAll * 100) + '%' : '<span class="muted" style="font-size:12px">時間が来たら確認</span>'}</td></tr>` : '');
-  if (!progRows.length && !progYam.length) $('#p-sum').innerHTML = '<tr><td class="muted">この日の配送データはありません</td></tr>';
+  }).join('');
+  if (!progRows.length) $('#p-sum').innerHTML = '<tr><td class="muted">この日の配送データはありません</td></tr>';
   $$('#p-sum .link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
   renderLate();
-}
-/* ---- 時間を過ぎて未配達 ---- */
+}/* ---- 時間を過ぎて未配達 ---- */
 const nowYmdH = () => { const t = new Date(); return [localToday(), t.getHours()]; };
 /** 枠の終わりの時刻を過ぎているか（date の end 時） */
 function pastEnd(date, end) { const [d, h] = nowYmdH(); return d > date || (d === date && h >= end); }
@@ -1324,14 +1344,13 @@ function rLate(r) {
   return !!e && r.state !== '完了' && pastEnd($('#p-date').value, e);
 }
 function renderLate() {
-  const rl = progRows.filter(rLate), yl = progYam.filter(s => s.late);
+  const rl = pMode === 'route' ? progRows.filter(rLate) : [], yl = pMode === 'yamato' ? progYam.filter(s => s.late) : [];
   if (!rl.length && !yl.length) { $('#p-late').innerHTML = ''; return; }
   $('#p-late').innerHTML = `<div class="late-box"><b>⚠ 時間を過ぎて、まだ配達完了になっていない店舗（${rl.length + yl.length}）</b>` +
     rl.map(r => `<div class="late-i">🚚 ${esc(r.name)}　<span class="muted">${esc(r.cd)}・${esc(r.bin)}・${esc(r.ampm)}指定・${r.done}/${r.need}口</span></div>`).join('') +
-    yl.map(s => `<div class="late-i">📦 ${esc(s.name)}　<span class="muted">${esc(s.cd)}・ヤマト・${esc(s.times.map(yTime).join('・'))}・${esc(yStat(s))}</span></div>`).join('') +
-    (yl.some(s => !s.checked) ? '<div class="muted" style="font-size:12px">ヤマト便は配達状況を確認中です…</div>' : '') + '</div>';
-}
-/** ヤマト便の配達状況を調べる（未完了の分を少しずつ。止まっても画面はそのまま使える） */
+    yl.map(s => `<div class="late-i">📦 ${esc(s.name)}　<span class="muted">${esc(s.cd)}・${esc(s.times.map(yTime).join('・'))}・${esc(yStat(s))}</span></div>`).join('') +
+    (yl.some(s => !s.checked) ? '<div class="muted" style="font-size:12px">配達状況を確認中です…</div>' : '') + '</div>';
+}/** ヤマト便の配達状況を調べる（未完了の分を少しずつ。止まっても画面はそのまま使える） */
 let yBusy = false;
 async function yCheckLoop(seq, d) {
   if (yBusy) return; yBusy = true;
@@ -1361,18 +1380,16 @@ function yMerge(res) {
   if (n) yRefresh();
 }
 function yRefresh() {
-  progYam = yStores(progYamRaw); renderSum();
-  if (!$('#p-detail-box').classList.contains('hidden') && $('#p-detail-title').textContent.startsWith('📦')) yamatoDetail(true);
-  renderFind(true);
+  progYam = yStores(progYamRaw); renderSum(); renderFind(true);
 }
 /** ヤマト便の店舗一覧（時間を過ぎて未配達 → 未完了 → 完了 の順） */
-function yamatoDetail(quiet) {
-  $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = `📦 ${YB}（${progYam.length} 店舗・${progYam.reduce((a, s) => a + s.slips.length, 0)} 個）`;
+function yamatoTable() {
+  const yDone = progYam.reduce((a, s) => a + s.items.filter(x => x.done).length, 0), yAll = progYam.reduce((a, s) => a + s.items.length, 0);
   const g = s => (s.late ? 0 : s.done ? 2 : 1);
-  $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">個数</th><th>お届け時間</th><th>配達状況</th></tr>' + progYam.slice().sort((a, b) => g(a) - g(b)).map(s => `
+  $('#p-sum').innerHTML = `<tr><td colspan="4"><b>📦 ${YB}</b>　配達完了 ${progYam.filter(s => s.done).length}/${progYam.length} 店舗・${yDone}/${yAll} 個</td></tr>` +
+    '<tr><th>店舗</th><th class="num">完了/個数</th><th>お届け時間</th><th>配達状況</th></tr>' + progYam.slice().sort((a, b) => g(a) - g(b)).map(s => `
     <tr><td>${esc(s.name)}<div class="muted">${esc(s.cd)}</div></td><td class="num">${s.items.filter(x => x.done).length}/${s.slips.length}</td>
     <td>${esc(s.times.map(yTime).join('・'))}</td><td style="font-size:12px">${yBadge(s)}${ySlips(s)}</td></tr>`).join('');
-  if (!quiet) $('#p-detail-box').scrollIntoView({ behavior: 'smooth' });
 }$('#p-load').onclick = loadProg;
 $('#p-date').onchange = loadProg;
 /** 進捗のコース内の並び：完了（完了時刻の早い順＝回った順）→ 途中（読み始めの早い順）→ 未（店番順） */
@@ -1381,7 +1398,7 @@ function progOrder(a, b) {
   return g(a) - g(b) || (g(a) < 2 ? (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0) : 0) || (Number(a.cd) || 0) - (Number(b.cd) || 0);
 }
 function progDetail(b) {
-  if (b === YB) return yamatoDetail();
+  if (b === YB) return setMode('yamato');
   const V = !(S.user && S.user.admin); // 管理者以外（荷主様・協力会社管理者）は、リセットだけ出さない
   $('#p-detail-box').classList.remove('hidden'); $('#p-detail-title').textContent = b;
   $('#p-detail').innerHTML = '<tr><th>店舗</th><th class="num">口数</th><th>状態</th><th>読んだ場所</th><th></th></tr>' + progRows.filter(r => r.bin === b).sort(progOrder).map(r => `
@@ -1443,11 +1460,15 @@ function renderFind(quiet) {
   $('#p-at').textContent = progAt ? `${new Date(progAt).toTimeString().slice(0, 5)} 時点の情報` : '';
   if (!q) { out.innerHTML = ''; return; }
   if (!progAt) { out.innerHTML = '<div class="muted" style="margin-top:10px">最新の情報を読み込み中…</div>'; return; }
-  const hit = findStores(q), yhit = findStores(q, progYam), n = hit.length + yhit.length;
+  const allR = findStores(q), allY = findStores(q, progYam);
+  const hit = pMode === 'route' ? allR : [], yhit = pMode === 'yamato' ? allY : [], n = hit.length + yhit.length;
+  const otherN = pMode === 'route' ? allY.length : allR.length;
+  const hint = otherN ? `<div class="fcard" style="background:#fafbfd">${pMode === 'route' ? '📦 ヤマト便' : '🚚 ルート便'}に ${otherN} 件あります　<button class="btn sub" style="padding:4px 10px" data-mode="${pMode === 'route' ? 'yamato' : 'route'}">切り替える</button></div>` : '';
   if (!n) {
-    out.innerHTML = `<div class="muted" style="margin-top:10px">${esc(fmtDate($('#p-date').value))} の配送に該当する店舗がありません</div>`;
+    out.innerHTML = `<div class="muted" style="margin-top:10px">${esc(fmtDate($('#p-date').value))} の${pMode === 'route' ? 'ルート便' : 'ヤマト便'}に該当する店舗がありません</div>` + hint;
+    out.querySelectorAll('[data-mode]').forEach(x => x.onclick = () => setMode(x.dataset.mode));
     const dg = q.normalize('NFKC').replace(/[\s-]/g, '');
-    if (/^\d{10,12}$/.test(dg) && !quiet) findOtherDay(dg, q); // 伝票番号なら、ほかの納品日も探す
+    if (/^\d{10,12}$/.test(dg) && !quiet && !otherN) findOtherDay(dg, q); // 伝票番号なら、ほかの納品日も探す
     return;
   }
   const tm = s => String(s || '').slice(5, 16);
@@ -1471,7 +1492,8 @@ function renderFind(quiet) {
       <div>コース：<button class="link" data-b="${esc(r.bin)}">${esc(r.bin)}</button>${r.staff ? `　担当：${esc(r.staff)}` : ''}</div>
       <div class="muted">このコースは ${rs.length} 店舗中 ${fin.length} 店舗完了${lastOne ? `（最後の完了 ${esc(tm(lastOne.comp))} ${esc(lastOne.name)}）` : ''}</div>
     </div>`;
-  }).join('') + ycards;
+  }).join('') + ycards + hint;
+  out.querySelectorAll('[data-mode]').forEach(x => x.onclick = () => setMode(x.dataset.mode));
   if (!quiet && yhit.length) yCheckSlips(yhit.slice(0, 10).flatMap(s => s.slips)); // 見ている店舗のヤマト便だけ配達状況を調べる
   out.querySelectorAll('.link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
 }
@@ -1490,7 +1512,7 @@ async function findOtherDay(slip, q) {
   box.innerHTML = `<div class="fcard">📦 伝票 ${esc(f.slip)} は <b>${esc(fmtDate(f.date))}</b> 納品の「${esc(f.name)}」（${esc(f.cd)}）です<br><button class="btn sub" style="margin-top:6px">${esc(fmtDate(f.date))} を表示</button></div>`;
   box.querySelector('button').onclick = () => {
     if (!(S.ydates || []).includes(f.date)) S.ydates = (S.ydates || []).concat(f.date);
-    fillPDate(f.date); $('#p-q').value = f.slip; loadProg();
+    fillPDate(f.date); $('#p-q').value = f.slip; pMode = 'yamato'; loadProg();
   };
 }
 $('#p-q').onfocus = () => { if (progAt && Date.now() - progAt > 60000) loadProg(); }; // 1分以上前の情報なら取り直す
