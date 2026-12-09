@@ -362,9 +362,15 @@
       </div>
       <div class="box">
         <b>店舗の位置（緯度・経度）</b>
-        <div class="muted" style="margin:4px 0 8px">住所から店舗の位置を自動で調べます。取込のあとに自動で実行されます。位置がずれている店舗は、スプレッドシートの「店舗マスタ」で緯度・経度を直し「手動修正」にチェックを入れてください。</div>
+        <div class="muted" style="margin:4px 0 8px">住所から店舗の位置を自動で調べます。取込のあとに自動で実行されます。位置がずれている店舗は、下の「位置がずれていそうな店舗」から地図で確認して直せます（スプレッドシートの「店舗マスタ」で緯度・経度を直し「手動修正」にチェックを入れても直せます）。</div>
         <div id="g-status" class="muted">-</div>
         <button class="btn sub full" id="g-run" style="margin-top:8px">位置が未取得の店舗を調べる</button>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+          <b>位置がずれていそうな店舗</b>
+          <div class="muted" style="margin:4px 0 8px">直近2週間のスキャンで、登録位置から離れた同じ場所で何度も読まれている店舗です。「🗺 地図で確認」で、読んだ場所と今の登録位置を見比べてから直せます。</div>
+          <button class="btn sub full" id="sus-run">位置がずれていそうな店舗を探す</button>
+          <div id="sus-out" style="margin-top:8px"></div>
+        </div>
       </div>
       <div class="box">
         <b>バーコード判定テスト</b>
@@ -407,7 +413,7 @@ const errMsg = e => String((e && e.message) || e || '').replace(/^Error:\s*/, ''
    max = 送る回数の上限、limit = あきらめるまでの時間。
    二重に実行されると困る処理（社員の保存・取込など）は送り直さない。 */
 const RETRY = {
-  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 }, listLogins: { gap: 5000, max: 4 }, scanDistances: { gap: 8000, max: 3 },
+  bootstrap: { gap: 5000, max: 4 }, getDay: { gap: 5000, max: 4 }, listEmployees: { gap: 5000, max: 4 }, listLogins: { gap: 5000, max: 4 }, scanDistances: { gap: 8000, max: 3 }, suspectStores: { max: 1, limit: 90000 },
   getSettingsAdmin: { gap: 5000, max: 4 }, getStoreStatus: { gap: 5000, max: 4 }, saveSettings: { gap: 8000, max: 3 },
   login: { gap: 8000, max: 3 },
   scan: { gap: 8000, max: 3 }, // scanId で二重計上を防いでいる
@@ -1537,6 +1543,7 @@ async function openFix(b, cd, o) {
     <div style="margin-top:10px;padding:10px;background:#f3f6fa;border-radius:8px">
       ${esc(f.who)}さんが ${esc(f.t)} に読んだ場所（誤差 ±${f.acc}m）を、この店舗の位置として登録します。<br>
       今の登録位置から <b style="color:var(--ng)">${fmtDist(f.move)}</b> 動きます。
+      ${f.note ? `<div style="margin-top:4px;font-size:13px">${esc(f.note)}</div>` : ''}
     </div>
     <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
       ${[['📍 読んだ場所（この位置で登録します）', f.lat, f.lng, 'var(--ok)'], ['今の登録位置', info.lat, info.lng, 'var(--sub)']].map(([t, la, ln, c]) => `
@@ -1564,11 +1571,11 @@ async function openFix(b, cd, o) {
     const cds = [cd].concat([].map.call(bg.querySelectorAll('.fix-same:checked'), x => x.value));
     $('#fix-ok').disabled = true; $('#fix-ok').textContent = '登録中…';
     try {
-      const r = await api('fixStorePos', S.token, cds, f.lat, f.lng, $('#p-date').value, $('#fix-memo').value.trim());
+      const r = await api('fixStorePos', S.token, cds, f.lat, f.lng, b ? $('#p-date').value : '', $('#fix-memo').value.trim());
       fixBox(`<div style="font-size:18px;font-weight:800;color:var(--ok)">✅ 直しました（${r.n}店舗）</div>
         <div style="margin-top:6px">次のスキャンから、新しい位置で判定します。<br><span class="muted">すでに数えた・止めたスキャンの記録は変わりません。</span></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn sub" id="fix-undo">元に戻す</button><button class="btn" id="fix-x">閉じる</button></div>`);
-      $('#fix-x').onclick = () => { fixClose(); loadDist(b); };
+      $('#fix-x').onclick = () => { fixClose(); fixAfter(b); };
       $('#fix-undo').onclick = () => fixUndo(b, r.id);
     } catch (e) { toast(errMsg(e), 5000); $('#fix-ok').disabled = false; $('#fix-ok').textContent = 'この位置に直す'; }
   };
@@ -1577,9 +1584,11 @@ async function fixUndo(b, id) {
   if (!confirm('この修正を元の位置に戻しますか？')) return;
   try {
     const r = await api('undoStorePos', S.token, id);
-    toast(`元の位置に戻しました（${r.n}店舗）`, 4000); fixClose(); loadDist(b);
+    toast(`元の位置に戻しました（${r.n}店舗）`, 4000); fixClose(); fixAfter(b);
   } catch (e) { toast(errMsg(e), 5000); }
 }
+/** 直した・戻したあとの再表示：コースの表から開いたらその距離を、管理の一覧から開いたら一覧を読み直す */
+const fixAfter = b => b ? loadDist(b) : loadSuspects();
 
 /* 店舗の検索（電話の問い合わせ用）。取得済みの1日分を画面の中で絞り込むだけで、データは変更しない */
 let progSeq = 0, progAt = 0;
@@ -1751,6 +1760,31 @@ async function runGeocode(init, onProgress) {
   } while (st.pending > 0 && st.done > 0);
   return st;
 }
+/* ---- 位置がずれていそうな店舗（直近のスキャンから） ---- */
+let susList = [];
+async function loadSuspects() {
+  const out = $('#sus-out');
+  $('#sus-run').disabled = true; out.innerHTML = '<div class="muted">スキャンの記録を調べています…</div>';
+  try {
+    const r = await api('suspectStores', S.token, 14);
+    susList = r.list;
+    if (!susList.length) { out.innerHTML = `<div class="muted">直近${r.days}日では、位置がずれていそうな店舗はありません。</div>`; return; }
+    out.innerHTML = `<div class="muted" style="margin-bottom:6px">${susList.length} 店舗（同じ場所で読まれた日数が多い順）</div>` +
+      `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>店舗</th><th>ずれ</th><th>離れた同じ場所で</th><th></th></tr></thead><tbody>` +
+      susList.map((x, i) => `<tr>
+        <td><b>${esc(x.cd)}</b> ${esc(x.name)}${x.manual ? '<div class="muted" style="font-size:12px">手で直したことがある店舗</div>' : ''}${x.same > 0 ? `<div style="font-size:12px;color:var(--part)">同じ位置に登録された店舗がほかに${x.same}件（住所の位置が大まか）</div>` : ''}</td>
+        <td style="white-space:nowrap;font-weight:700;color:var(--ng)">${fmtDist(x.fix.move)}</td>
+        <td style="font-size:13px">${x.days}日・${x.n}回${x.stop ? `<span style="color:var(--ng)">（うち止めた ${x.stop}回）</span>` : ''}<div class="muted" style="font-size:12px">登録位置の近くで読んだ ${x.near}回／${esc(x.drivers.slice(0, 3).join('・'))}${x.drivers.length > 3 ? ' ほか' : ''}</div></td>
+        <td><button class="btn sub" style="padding:6px 10px;font-size:13px;white-space:nowrap" data-sus="${i}">🗺 地図で確認</button></td></tr>`).join('') +
+      '</tbody></table></div>';
+    out.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => {
+      const x = susList[b.dataset.sus];
+      openFix(null, x.cd, { fix: Object.assign({ note: `直近${r.days}日で、この場所の近くで ${x.days}日・${x.n}回 読まれています（登録位置の近くでは ${x.near}回）。` }, x.fix) });
+    });
+  } catch (e) { out.innerHTML = `<div style="color:var(--ng)">${esc(/不明な処理/.test(errMsg(e)) ? 'コード.gs の更新が必要です' : errMsg(e))}</div>`; }
+  finally { $('#sus-run').disabled = false; }
+}
+$('#sus-run').onclick = loadSuspects;
 $('#g-run').onclick = async () => {
   $('#g-run').disabled = true;
   $('#g-status').textContent = '店舗の位置を調べています…';
