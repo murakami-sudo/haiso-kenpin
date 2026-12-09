@@ -1506,6 +1506,8 @@ function distCell(o, row) {
 
 /* ---------- 店舗の位置を直す（管理者）。ドライバーに確認してから、読んだ場所を店舗の位置として登録する ---------- */
 const gmap = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+/** 確認画面に埋め込む地図（APIキー不要の埋め込み）。sat = 航空写真 */
+const fixMapUrl = (lat, lng, sat) => `https://maps.google.com/maps?q=${lat},${lng}&z=18&hl=ja${sat ? '&t=k' : ''}&output=embed`;
 function fixBox(html) {
   let bg = $('#fix-bg');
   if (!bg) {
@@ -1513,7 +1515,7 @@ function fixBox(html) {
     bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px';
     document.body.appendChild(bg);
   }
-  bg.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;padding:18px 18px 14px;line-height:1.6">${html}</div>`;
+  bg.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:780px;width:100%;padding:18px 18px 14px;line-height:1.6">${html}</div>`;
   bg.style.display = 'flex';
   return bg;
 }
@@ -1533,11 +1535,15 @@ async function openFix(b, cd, o) {
     <div style="margin-top:10px;padding:10px;background:#f3f6fa;border-radius:8px">
       ${esc(f.who)}さんが ${esc(f.t)} に読んだ場所（誤差 ±${f.acc}m）を、この店舗の位置として登録します。<br>
       今の登録位置から <b style="color:var(--ng)">${fmtDist(f.move)}</b> 動きます。
-      <div style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
-        <a href="${gmap(info.lat, info.lng)}" target="_blank" rel="noopener">🗺 今の登録位置を地図で見る</a>
-        <a href="${gmap(f.lat, f.lng)}" target="_blank" rel="noopener">🗺 読んだ場所を地図で見る</a>
-      </div>
     </div>
+    <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+      ${[['📍 読んだ場所（この位置で登録します）', f.lat, f.lng, 'var(--ok)'], ['今の登録位置', info.lat, info.lng, 'var(--sub)']].map(([t, la, ln, c]) => `
+      <div><div style="font-weight:700;font-size:13px;color:${c}">${t}</div>
+        <iframe class="fix-map" data-ll="${la},${ln}" src="${fixMapUrl(la, ln, false)}" style="width:100%;height:230px;border:1px solid var(--line);border-radius:8px" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <a href="${gmap(la, ln)}" target="_blank" rel="noopener" style="font-size:12px">大きい地図で開く</a></div>`).join('')}
+    </div>
+    <div style="margin-top:4px;font-size:12px"><label><input type="checkbox" id="fix-sat"> 航空写真で見る</label>
+      <span class="muted">　読んだ場所に施設の名前や建物があるか確かめてから直してください。</span></div>
     ${clue ? `<div style="margin-top:10px;padding:10px;border:2px solid var(--ng);border-radius:8px">
       <div style="color:var(--ng);font-weight:800">⚠ 違う施設で下ろした（誤配送）の可能性もあります</div>
       <div style="font-size:12px">ドライバーに「どこで下ろしたか」を確認してから直してください。</div>${distCell(Object.assign({}, o, { on: [], ng: 0, fix: null }), null)}</div>` : ''}
@@ -1550,6 +1556,7 @@ async function openFix(b, cd, o) {
       <button class="btn sub" id="fix-x">やめる</button><button class="btn" id="fix-ok">この位置に直す</button>
     </div>`);
   $('#fix-x').onclick = fixClose;
+  $('#fix-sat').onchange = e => bg.querySelectorAll('.fix-map').forEach(m => { const [la, ln] = m.dataset.ll.split(','); m.src = fixMapUrl(la, ln, e.target.checked); });
   bg.querySelectorAll('[data-undo]').forEach(x => x.onclick = () => fixUndo(b, x.dataset.undo));
   $('#fix-ok').onclick = async () => {
     const cds = [cd].concat([].map.call(bg.querySelectorAll('.fix-same:checked'), x => x.value));
