@@ -1500,7 +1500,7 @@ function distCell(o, row) {
     s += `<div style="margin-top:3px;font-size:12px;color:var(--ng)">📦 違う荷物を読んだ：<b>${esc(x.name)}</b>${x.cd ? `（${esc(x.cd)}）` : ''} ${x.n}回</div>`;
   });
   // 管理者だけ：読んだ場所を店舗の位置として登録し直す
-  if (o.fix && S.user && S.user.admin && row) s += `<div style="margin-top:6px"><button class="btn sub" style="padding:6px 10px;font-size:13px" data-fix="${esc(row.cd)}">📍 この場所を店舗の位置にする</button></div>`;
+  if (o.fix && S.user && S.user.admin && row) s += `<div style="margin-top:6px"><button class="btn sub" style="padding:6px 10px;font-size:13px" data-fix="${esc(row.cd)}">🗺 地図で確認・位置を直す</button></div>`;
   return s || '-';
 }
 
