@@ -114,8 +114,10 @@
   #ngov button { width: 100%; max-width: 420px; margin-top: 20px; padding: 18px; border: 0; border-radius: 14px; background: #fff; color: #b00000; font-size: 22px; font-weight: 900; }
   .card.st-完了 { opacity: .8; }
   .card .cnt .tm { display: block; font-size: 16px; line-height: 1.2; white-space: nowrap; }
-  #s-next { position: absolute; inset: 0; z-index: 5; width: 100%; border: 0; background: rgba(15,95,50,.93); color: #fff; font-size: 30px; font-weight: 900; line-height: 1.4; }
-  #s-next small { display: block; font-size: 16px; font-weight: 700; }
+  /* 読取後もカメラ映像が透けて見えるよう、うすい緑＋太い緑の枠にする */
+  #s-next { position: absolute; inset: 0; z-index: 5; width: 100%; border: 8px solid #14894a; background: rgba(20,137,74,.22); color: #fff; font-size: 26px; font-weight: 900; line-height: 1.35; }
+  #s-next span { display: inline-block; padding: 10px 18px; border-radius: 14px; background: rgba(15,95,50,.85); }
+  #s-next small { display: block; font-size: 15px; font-weight: 700; }
   /* 似た店舗名が多いので、店番を一番大きく見せる */
   .card .top { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
   .card .cd { font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: .02em; color: var(--pri); }
@@ -944,7 +946,7 @@ let hold = false;
 function setHold(n) {
   hold = n > 0;
   $('#s-next').classList.toggle('hidden', !hold);
-  if (hold) $('#s-next').innerHTML = `${n} 箱目を読む<small>次の箱にカメラを向けてタップ</small>`;
+  if (hold) $('#s-next').innerHTML = `<span>${n} 箱目を読む<small>次の箱にカメラを向けてタップ</small></span>`;
 }
 $('#s-next').onclick = () => {
   const r = curRow(); setHold(0); last = { text: '', seen: 0 };
