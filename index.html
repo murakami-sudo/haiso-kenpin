@@ -290,6 +290,11 @@
         <button class="btn full" id="i-run" disabled style="margin-top:10px">取込実行</button>
         <div id="i-result" style="margin-top:10px"></div>
       </div>
+      <div class="box">
+        <div class="row" style="align-items:center"><b style="flex:1">最近の取込（新しい順）</b><button class="btn sub" id="i-hist-load" style="flex:0 0 auto">最新にする</button></div>
+        <div id="i-cw" class="muted" style="margin:4px 0"></div>
+        <div class="tbl"><table id="i-hist"></table></div>
+      </div>
     </div>
 
     <div id="t-prog" class="tab hidden">
@@ -409,6 +414,7 @@ const RETRY = {
   importYamato: { max: 1, limit: 120000 },
   yamatoCheck: { max: 1, limit: 60000 },
   findYamato: { max: 1, limit: 30000 },
+  recentImports: { max: 2, limit: 30000 },
 };
 async function api(fn, ...args) {
   const o = Object.assign({ gap: 0, max: 1, limit: 30000 }, RETRY[fn]);
@@ -1093,6 +1099,7 @@ function tab(t) {
   if (t === 'emp') loadEmps();
   if (t === 'set') loadSettings();
   if (t === 'prog') loadProg();
+  if (t === 'imp') loadImpHist();
 }
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
 
@@ -1292,6 +1299,33 @@ $('#i-run').onclick = async () => {
   renderDates(); S.rows = []; loadDay();
   fillPDate(S.date);
 };
+
+/* ---- 最近の取込（手動・チャットワーク自動） ---- */
+let histSeq = 0;
+async function loadImpHist() {
+  const seq = ++histSeq;
+  $('#i-hist').innerHTML = '<tr><td class="muted">読み込み中…</td></tr>';
+  let r;
+  try { r = await api('recentImports', S.token); }
+  catch (e) { if (seq === histSeq) { $('#i-hist').innerHTML = `<tr><td class="muted">${esc(/不明な処理/.test(errMsg(e)) ? 'コード.gs の更新（新バージョンのデプロイ）が必要です' : errMsg(e))}</td></tr>`; $('#i-cw').textContent = ''; } return; }
+  if (seq !== histSeq) return;
+  const tm = s => String(s || '').slice(5, 16);
+  const bad = r.auto.filter(a => a.result === 'エラー');
+  $('#i-cw').innerHTML = (r.cw.on ? '🤖 チャットワーク自動取込：<b style="color:var(--ok)">動いています</b>（10分ごと）' : '🤖 チャットワーク自動取込：<b>未設定</b>') +
+    (r.auto[0] ? `　最後に見つけたファイル ${esc(tm(r.auto[0].at))} ${esc(r.auto[0].file)}（${esc(r.auto[0].result)}）` : '') +
+    bad.slice(0, 3).map(a => `<div class="err">⚠ 自動取込できなかったファイル：${esc(a.file)}（${esc(tm(a.up))} アップ）${esc(a.note)}</div>`).join('');
+  if (!r.hist.length) { $('#i-hist').innerHTML = '<tr><td class="muted">まだ取込の記録がありません</td></tr>'; return; }
+  const seen = {};
+  $('#i-hist').innerHTML = '<tr><th>取込日時</th><th>納品日</th><th>ファイル</th><th class="num">件数</th><th>取込した人</th></tr>' + r.hist.map(h => {
+    const ym = /【ヤマト】/.test(h.file), cw = /【チャットワーク】/.test(h.file) || h.who === 'チャットワーク自動取込';
+    const key = (ym ? 'y' : 'r') + h.date, latest = !seen[key]; seen[key] = 1; // その納品日でいちばん新しい取込（今の中身）
+    const name = h.file.replace(/【ヤマト】|【チャットワーク】/g, '');
+    return `<tr${latest ? '' : ' style="opacity:.55"'}><td>${esc(tm(h.at))}</td><td>${esc(fmtDate(h.date))}</td>
+      <td>${ym ? '📦' : '🚚'} ${esc(name)}${latest ? ' <span style="color:var(--ok);font-size:12px;font-weight:700">今の中身</span>' : ''}</td>
+      <td class="num">${esc(h.count)}</td><td>${cw ? '🤖 自動' : '👤 ' + esc(h.who)}</td></tr>`;
+  }).join('');
+}
+$('#i-hist-load').onclick = loadImpHist;
 
 /* ---- 進捗 ---- */
 let progRows = [], progYam = [], progYamRaw = [];
