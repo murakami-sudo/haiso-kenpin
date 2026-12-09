@@ -415,6 +415,9 @@ const RETRY = {
   yamatoCheck: { max: 1, limit: 60000 },
   findYamato: { max: 1, limit: 30000 },
   recentImports: { max: 2, limit: 30000 },
+  storePosInfo: { gap: 5000, max: 3 },
+  fixStorePos: { max: 1, limit: 60000 },
+  undoStorePos: { max: 1, limit: 60000 },
 };
 async function api(fn, ...args) {
   const o = Object.assign({ gap: 0, max: 1, limit: 30000 }, RETRY[fn]);
@@ -1464,6 +1467,7 @@ async function loadDist(b) {
   $$('#p-detail [data-dist]').forEach(td => {
     td.innerHTML = m ? distCell(m[td.dataset.dist], progRows.find(r => r.bin === b && r.cd === td.dataset.dist)) : esc(err);
   });
+  $$('#p-detail [data-fix]').forEach(x => x.onclick = () => openFix(b, x.dataset.fix, m[x.dataset.fix]));
 }
 function distCell(o, row) {
   if (!o) return '-';
@@ -1488,7 +1492,77 @@ function distCell(o, row) {
   (o.wrong || []).forEach(x => {
     s += `<div style="margin-top:3px;font-size:12px;color:var(--ng)">📦 違う荷物を読んだ：<b>${esc(x.name)}</b>${x.cd ? `（${esc(x.cd)}）` : ''} ${x.n}回</div>`;
   });
+  // 管理者だけ：読んだ場所を店舗の位置として登録し直す
+  if (o.fix && S.user && S.user.admin && row) s += `<div style="margin-top:6px"><button class="btn sub" style="padding:6px 10px;font-size:13px" data-fix="${esc(row.cd)}">📍 この場所を店舗の位置にする</button></div>`;
   return s || '-';
+}
+
+/* ---------- 店舗の位置を直す（管理者）。ドライバーに確認してから、読んだ場所を店舗の位置として登録する ---------- */
+const gmap = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+function fixBox(html) {
+  let bg = $('#fix-bg');
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = 'fix-bg';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px';
+    document.body.appendChild(bg);
+  }
+  bg.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;padding:18px 18px 14px;line-height:1.6">${html}</div>`;
+  bg.style.display = 'flex';
+  return bg;
+}
+const fixClose = () => { const bg = $('#fix-bg'); if (bg) bg.style.display = 'none'; };
+async function openFix(b, cd, o) {
+  const f = o && o.fix; if (!f) return;
+  fixBox('<div class="muted">読み込み中…</div>');
+  let info;
+  try { info = await api('storePosInfo', S.token, cd); }
+  catch (e) { fixBox(`<div>${esc(/不明な処理/.test(errMsg(e)) ? 'コード.gs の更新が必要です' : errMsg(e))}</div><div style="text-align:right;margin-top:12px"><button class="btn sub" id="fix-x">閉じる</button></div>`); $('#fix-x').onclick = fixClose; return; }
+  const clue = (o.near || []).length || (o.wrong || []).length || (o.seq || []).some(x => x.dd != null && x.dd <= 150);
+  const hist = (info.hist || []).map(h => `<div style="font-size:12px">${esc(h.t)}　${esc(h.who)}　${h.names.length}店舗${h.move !== '' ? '・' + fmtDist(Number(h.move)) + '動かした' : ''}${h.memo ? '　「' + esc(h.memo) + '」' : ''}
+    ${h.undone ? '<span class="muted">（元に戻し済み）</span>' : `<button class="link" data-undo="${esc(h.id)}">元に戻す</button>`}</div>`).join('');
+  const bg = fixBox(`
+    <div style="font-size:18px;font-weight:800">📍 店舗の位置を直す</div>
+    <div style="margin-top:6px"><b>${esc(info.name)}</b>（${esc(info.cd)}）<div class="muted">${esc(info.addr)}</div></div>
+    <div style="margin-top:10px;padding:10px;background:#f3f6fa;border-radius:8px">
+      ${esc(f.who)}さんが ${esc(f.t)} に読んだ場所（誤差 ±${f.acc}m）を、この店舗の位置として登録します。<br>
+      今の登録位置から <b style="color:var(--ng)">${fmtDist(f.move)}</b> 動きます。
+      <div style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
+        <a href="${gmap(info.lat, info.lng)}" target="_blank" rel="noopener">🗺 今の登録位置を地図で見る</a>
+        <a href="${gmap(f.lat, f.lng)}" target="_blank" rel="noopener">🗺 読んだ場所を地図で見る</a>
+      </div>
+    </div>
+    ${clue ? `<div style="margin-top:10px;padding:10px;border:2px solid var(--ng);border-radius:8px">
+      <div style="color:var(--ng);font-weight:800">⚠ 違う施設で下ろした（誤配送）の可能性もあります</div>
+      <div style="font-size:12px">ドライバーに「どこで下ろしたか」を確認してから直してください。</div>${distCell(Object.assign({}, o, { on: [], ng: 0, fix: null }), null)}</div>` : ''}
+    ${info.same.length ? `<div style="margin-top:10px"><div style="font-weight:700">同じ住所・同じ位置で登録されている店舗（一緒に直せます）</div>
+      ${info.same.map(x => `<label style="display:block;font-size:14px"><input type="checkbox" class="fix-same" value="${esc(x.cd)}" checked> ${esc(x.name)}（${esc(x.cd)}）</label>`).join('')}</div>` : ''}
+    <div style="margin-top:10px"><div style="font-weight:700">メモ（任意）</div>
+      <input id="fix-memo" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px" placeholder="例：大川さんに確認。建物の正面玄関で下ろしている"></div>
+    ${hist ? `<div style="margin-top:10px"><div style="font-weight:700">この店舗の位置を直した記録</div>${hist}</div>` : ''}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn sub" id="fix-x">やめる</button><button class="btn" id="fix-ok">この位置に直す</button>
+    </div>`);
+  $('#fix-x').onclick = fixClose;
+  bg.querySelectorAll('[data-undo]').forEach(x => x.onclick = () => fixUndo(b, x.dataset.undo));
+  $('#fix-ok').onclick = async () => {
+    const cds = [cd].concat([].map.call(bg.querySelectorAll('.fix-same:checked'), x => x.value));
+    $('#fix-ok').disabled = true; $('#fix-ok').textContent = '登録中…';
+    try {
+      const r = await api('fixStorePos', S.token, cds, f.lat, f.lng, $('#p-date').value, $('#fix-memo').value.trim());
+      fixBox(`<div style="font-size:18px;font-weight:800;color:var(--ok)">✅ 直しました（${r.n}店舗）</div>
+        <div style="margin-top:6px">次のスキャンから、新しい位置で判定します。<br><span class="muted">すでに数えた・止めたスキャンの記録は変わりません。</span></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn sub" id="fix-undo">元に戻す</button><button class="btn" id="fix-x">閉じる</button></div>`);
+      $('#fix-x').onclick = () => { fixClose(); loadDist(b); };
+      $('#fix-undo').onclick = () => fixUndo(b, r.id);
+    } catch (e) { toast(errMsg(e), 5000); $('#fix-ok').disabled = false; $('#fix-ok').textContent = 'この位置に直す'; }
+  };
+}
+async function fixUndo(b, id) {
+  if (!confirm('この修正を元の位置に戻しますか？')) return;
+  try {
+    const r = await api('undoStorePos', S.token, id);
+    toast(`元の位置に戻しました（${r.n}店舗）`, 4000); fixClose(); loadDist(b);
+  } catch (e) { toast(errMsg(e), 5000); }
 }
 
 /* 店舗の検索（電話の問い合わせ用）。取得済みの1日分を画面の中で絞り込むだけで、データは変更しない */
