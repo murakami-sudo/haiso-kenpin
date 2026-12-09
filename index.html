@@ -1350,6 +1350,12 @@ function setMode(m) {
   pMode = m; $('#p-detail-box').classList.add('hidden'); renderSum(); renderFind();
 }
 $$('#p-mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+/** 進捗のメーター（終わったら緑、途中はオレンジ）と％ */
+function meter(p) {
+  const pc = Math.round(p * 100);
+  return `<div style="display:flex;align-items:center;gap:8px;min-width:150px"><div style="flex:1;height:10px;background:#e3e7ee;border-radius:5px;overflow:hidden">` +
+    `<div style="height:100%;width:${pc}%;background:${pc >= 100 ? 'var(--ok)' : '#f08300'}"></div></div><span style="min-width:38px;text-align:right">${pc}%</span></div>`;
+}
 function renderSum() {
   if (pMode === 'yamato' && !progYam.length && progRows.length) pMode = 'route';
   if (pMode === 'route' && !progRows.length && progYam.length) pMode = 'yamato';
@@ -1362,10 +1368,10 @@ function renderSum() {
   });
   if (pMode === 'yamato') { yamatoTable(); renderLate(); return; }
   const bins = binsOf(progRows);
-  $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th class="num">進捗</th></tr>' + bins.map(b => {
+  $('#p-sum').innerHTML = '<tr><th>コース</th><th class="num">店舗</th><th class="num">荷物</th><th>進捗</th></tr>' + bins.map(b => {
     const rs = progRows.filter(r => r.bin === b), sd = rs.filter(r => r.state === '完了').length, lt = rs.filter(rLate).length;
     const pk = rs.reduce((a, r) => a + r.need, 0), pd = rs.reduce((a, r) => a + Math.min(r.done, r.need), 0);
-    return `<tr><td><button class="link" data-b="${esc(b)}">${esc(b)}</button>${lt ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${lt}店舗</div>` : ''}</td><td class="num">${sd}/${rs.length}</td><td class="num">${pd}/${pk}</td><td class="num">${Math.round(pk ? pd / pk * 100 : 0)}%</td></tr>`;
+    return `<tr><td><button class="link" data-b="${esc(b)}">${esc(b)}</button>${lt ? `<div class="late-t">⚠ 時間を過ぎて未配達 ${lt}店舗</div>` : ''}</td><td class="num">${sd}/${rs.length}</td><td class="num">${pd}/${pk}</td><td>${meter(pk ? pd / pk : 0)}</td></tr>`;
   }).join('');
   if (!progRows.length) $('#p-sum').innerHTML = '<tr><td class="muted">この日の配送データはありません</td></tr>';
   $$('#p-sum .link').forEach(x => x.onclick = () => progDetail(x.dataset.b));
