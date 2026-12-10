@@ -1332,10 +1332,12 @@ async function loadImpHist() {
   const seen = {};
   $('#i-hist').innerHTML = '<tr><th>取込日時</th><th>納品日</th><th>ファイル</th><th class="num">件数</th><th>取込した人</th></tr>' + r.hist.map(h => {
     const ym = /【ヤマト】/.test(h.file), cw = /【チャットワーク】/.test(h.file) || h.who === 'チャットワーク自動取込';
-    const key = (ym ? 'y' : 'r') + h.date, latest = !seen[key]; seen[key] = 1; // その納品日でいちばん新しい取込（今の中身）
+    // ルート便は新しいファイルで置き換わるので、その納品日でいちばん新しい取込だけが「今の中身」。
+    // ヤマトは伝票番号ごとに足し合わせるので、どの取込も中身に入っている（薄くしない・印も付けない）
+    const key = 'r' + h.date, latest = ym || !seen[key]; if (!ym) seen[key] = 1;
     const name = h.file.replace(/【ヤマト】|【チャットワーク】/g, '');
     return `<tr${latest ? '' : ' style="opacity:.55"'}><td>${esc(tm(h.at))}</td><td>${esc(fmtDate(h.date))}</td>
-      <td>${ym ? '📦' : '🚚'} ${esc(name)}${latest ? ' <span style="color:var(--ok);font-size:12px;font-weight:700">今の中身</span>' : ''}</td>
+      <td>${ym ? '📦' : '🚚'} ${esc(name)}${latest && !ym ? ' <span style="color:var(--ok);font-size:12px;font-weight:700">今の中身</span>' : ''}</td>
       <td class="num">${esc(h.count)}</td><td>${cw ? '🤖 自動' : '👤 ' + esc(h.who)}</td></tr>`;
   }).join('');
 }
